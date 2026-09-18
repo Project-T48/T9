@@ -1,0 +1,128 @@
+package com.projectt48.T9.view.admin;
+
+import com.projectt48.T9.configstore.ApplyMode;
+import com.projectt48.T9.records.DdnsEngineSetting;
+import com.projectt48.T9.service.T9ConfigStore;
+import com.projectt48.T9.service.UpdateService;
+import com.projectt48.T9.view.panel.PanelContext;
+import com.projectt48.T9.view.panel.PanelDialogs;
+import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
+import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
+import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
+import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.IntegerFieldRow;
+import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
+import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.vaadin.flow.component.Composite;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.IntegerField;
+
+import java.time.Duration;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
+
+/**
+ * Le moteur DDNS : état, horloge de chaque utilisateur suivi, démarrage, arrêt, mise à jour
+ * immédiate, et les seuils de l'horloge (section {@code ddnsEngine}, à chaud).
+ */
+public final class T9EnginePart extends Composite<VerticalLayout> {
+
+    private record Clock(String idUser, long remaining, long cycle) {
+    }
+
+    private final PanelContext context;
+    private final Span status = new Span();
+    private final GridTable<Clock> grid = new GridTable<>();
+    private final IntegerField preparing = new IntegerField();
+    private final IntegerField freeze = new IntegerField();
+
+    public T9EnginePart(PanelContext context) {
+        this.context = context;
+        getContent().setPadding(false);
+
+        grid.addDynamicColumn(context.translate("T9PanelColUser"), Clock::idUser);
+        grid.addDynamicColumn(context.translate("T9PanelColRemaining"), clock -> duration(clock.remaining()));
+        grid.addDynamicColumn(context.translate("T9PanelColCycle"), clock -> duration(clock.cycle()));
+
+        final DdnsEngineSetting setting = context.store().active(T9ConfigStore.DDNS_ENGINE);
+        preparing.setMin(1);
+        preparing.setMax(3600);
+        preparing.setValue(setting.preparingSeconds());
+        freeze.setMin(1);
+        freeze.setMax(3600);
+        freeze.setValue(setting.freezeSeconds());
+
+        final Rules rules = new Rules();
+        final FormComposant form = new FormComposant();
+        form.add(rules.createTitle(context.translate("T9PanelEngineTitle")), status,
+                new HorizontalLayout(
+                        PanelDialogs.button(context.translate("T9PanelEngineStart"), ButtonClass.buttonGreen, this::start),
+                        PanelDialogs.button(context.translate("T9PanelEngineStop"), ButtonClass.buttonRed, () ->
+                                PanelDialogs.confirm(context, context.translate("T9PanelEngineStop"), context.translate("T9PanelEngineStopConfirm"), this::stop)),
+                        PanelDialogs.button(context.translate("T9PanelEngineForce"), ButtonClass.buttonBlue, this::force),
+                        PanelDialogs.button(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh)),
+                grid,
+                rules.createRuleGuideLine(),
+                new IntegerFieldRow(context.translate("T9PanelPreparing"), context.translate("T9PanelPreparingHelp"), preparing, true),
+                new IntegerFieldRow(context.translate("T9PanelFreeze"), context.translate("T9PanelFreezeHelp"), freeze, true),
+                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> save()), true));
+        getContent().add(form);
+        refresh();
+    }
+
+    private void refresh() {
+        final UpdateService engine = getInstanceUpdateService();
+        status.setText(context.translate("T9PanelEngineStatus") + " : " + engine.getStatus().name());
+        final Map<String, Long> cycles = engine.cycleSeconds();
+        final List<Clock> clocks = engine.remainingSeconds().entrySet().stream()
+                .map(entry -> new Clock(entry.getKey(), entry.getValue(), cycles.getOrDefault(entry.getKey(), 0L)))
+                .sorted(Comparator.comparingLong(Clock::remaining))
+                .toList();
+        grid.setItems(clocks);
+    }
+
+    private void start() {
+        context.attempt(() -> {
+            getInstanceUpdateService().startForEnabledUsers();
+            context.audit("ddns.start", "engine", "console");
+            PanelDialogs.notify(context.translate("T9PanelEngineStarted"), true);
+            refresh();
+        });
+    }
+
+    private void stop() {
+        getInstanceUpdateService().stop();
+        context.audit("ddns.stop", "engine", "console");
+        PanelDialogs.notify(context.translate("T9PanelEngineStoppedNotice"), true);
+        refresh();
+    }
+
+    private void force() {
+        context.attempt(() -> {
+            getInstanceUpdateService().forceImmediateUpdate();
+            context.audit("ddns.force", "engine", "console");
+            PanelDialogs.notify(context.translate("T9PanelEngineForced"), true);
+            refresh();
+        });
+    }
+
+    private void save() {
+        if (preparing.isEmpty() || freeze.isEmpty()) return;
+        context.attempt(() -> {
+            context.store().activate(T9ConfigStore.DDNS_ENGINE,
+                    new DdnsEngineSetting(preparing.getValue(), freeze.getValue()),
+                    ApplyMode.HOT, context.currentActor(), "console");
+            PanelDialogs.notify(context.translate("T9PanelSaved"), true);
+        });
+    }
+
+    private static String duration(long seconds) {
+        final Duration duration = Duration.ofSeconds(Math.max(0, seconds));
+        return String.format("%02d:%02d:%02d", duration.toHours(), duration.toMinutesPart(), duration.toSecondsPart());
+    }
+}

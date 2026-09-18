@@ -1,0 +1,335 @@
+package com.projectt48.T9.service;
+
+import com.projectt48.T9.functions.IdUtil;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.projectt48.T9.enums.Length;
+import com.projectt48.T9.enums.InternalString;
+import com.projectt48.T9.enums.IpSupport;
+import com.projectt48.T9.model.ExtraFeature;
+import com.projectt48.T9.model.DnsEntry;
+import com.projectt48.T9.model.CloudflareConf;
+import com.projectt48.T9.model.DnsList;
+import com.projectt48.T9.records.DnsUpdateResult;
+import com.projectt48.T9.records.RecordType;
+import jakarta.annotation.Nonnull;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.UnknownHostException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public class CloudflareHttpClient {
+
+    /** Délai des appels de mise à jour d'un enregistrement. */
+    private static final int REQUEST_TIMEOUT_MS = 60 * 1000;
+    /** Enregistrements par page de lecture de la zone, et garde-fou contre un nombre de pages aberrant. */
+    private static final int PAGE_SIZE = 100;
+    private static final int MAX_PAGES = 10_000;
+
+    /**
+     * Un client pour tout le processus. Chaque requête créait le sien, jamais fermé : ses fils et son
+     * sélecteur restaient en vie jusqu'au passage du ramasse-miettes, sur un service qui peut appeler
+     * Cloudflare chaque minute.
+     */
+    private static final HttpClient CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(30))
+            .build();
+
+    // ==========================================
+    // MOTEUR HTTP UNIQUE (Java 11+ HttpClient)
+    // ==========================================
+    private static HttpResponse<String> exchange(String url, String token, String method, @Nullable String body, int timeout)
+            throws IOException, InterruptedException {
+        final HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofMillis(timeout))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .method(method, body != null
+                        ? HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)
+                        : HttpRequest.BodyPublishers.noBody())
+                .build();
+        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** Le corps d'une réponse 2xx, ou le code HTTP en texte. */
+    private static String sendRequest(String url, String token, String method, @Nullable String body, int timeout) throws Exception {
+        final HttpResponse<String> response = exchange(url, token, method, body, timeout);
+        final int statusCode = response.statusCode();
+        return (statusCode >= 200 && statusCode <= 299) ? response.body() : String.valueOf(statusCode);
+    }
+
+    // ==========================================
+    // MÉTHODES DE VÉRIFICATION ET LECTURE
+    // ==========================================
+
+    /** Le code HTTP de la lecture de la zone : 2xx si le jeton y donne accès. */
+    public static int verifyCloudFlare(@Nonnull String token, @Nonnull String zoneId, int timeout) throws Exception {
+        return exchange(InternalString.urlVerifyCloudFlare.getValue() + zoneId, token, "GET", null, timeout).statusCode();
+    }
+
+    public static DnsList getInfoCloudFlare(IpSupport type, boolean domainOnly, @NotNull CloudflareConf cloudflareConf, int timeout) throws Exception {
+        final String zoneName = zoneName(cloudflareConf, timeout);
+        if (domainOnly) {
+            final DnsList dnsList = new DnsList();
+            dnsList.setNameDomain(zoneName);
+            return dnsList;
+        }
+        // le nom de la zone faute de mieux, et non plus l'identifiant du registrar
+        return parseRecords(type, records(cloudflareConf, timeout), zoneName.isEmpty() ? cloudflareConf.getZoneId() : zoneName);
+    }
+
+    private static String zoneName(CloudflareConf conf, int timeout) {
+        try {
+            final JsonElement result = json(sendRequest(zoneUrl(conf), conf.getTokenAuth(), "GET", null, timeout)).get("result");
+            return result != null && result.isJsonObject() ? text(result.getAsJsonObject(), "name") : "";
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return "";
+        } catch (Exception unavailable) {
+            return "";
+        }
+    }
+
+    /**
+     * Tous les enregistrements de la zone, page après page. Une seule page était lue : au-delà de cent
+     * enregistrements, le reste de la zone était ignoré sans un mot.
+     */
+    static JsonArray records(CloudflareConf conf, int timeout) throws Exception {
+        final JsonArray all = new JsonArray();
+        int page = 1;
+        int totalPages;
+        do {
+            final JsonObject answer = json(sendRequest(zoneUrl(conf) + "/dns_records?per_page=" + PAGE_SIZE + "&page=" + page,
+                    conf.getTokenAuth(), "GET", null, timeout));
+            final JsonElement result = answer.get("result");
+            if (result == null || !result.isJsonArray()) {
+                throw new RuntimeException("Réponse Cloudflare invalide : absence du champ 'result'");
+            }
+            all.addAll(result.getAsJsonArray());
+            final JsonElement info = answer.get("result_info");
+            totalPages = info != null && info.isJsonObject() && info.getAsJsonObject().has("total_pages")
+                    ? info.getAsJsonObject().get("total_pages").getAsInt()
+                    : page;
+            page++;
+        } while (page <= totalPages && page <= MAX_PAGES);
+        return all;
+    }
+
+    /**
+     * Les entrées DNS d'une zone : une par nom, avec ses enregistrements A et AAAA.
+     * <ul>
+     *   <li>chaque enregistrement n'ajoute que son propre type — il en ajoutait deux, l'un vide, et
+     *       {@code proxied} à chaque fois ;</li>
+     *   <li>le type d'adresse suivi découle de ce qui existe dans la zone, dans la limite de ce qui est
+     *       demandé : un nom qui n'avait qu'un A était suivi en IPv4 et IPv6, et la création d'entrée
+     *       lui aurait ajouté un AAAA jamais voulu ;</li>
+     *   <li>identifiant et date sont posés une fois par nom, et plusieurs A pour un même nom donnent
+     *       une seule entrée.</li>
+     * </ul>
+     */
+    static DnsList parseRecords(IpSupport wanted, JsonArray records, String zoneName) {
+        final Map<String, DnsEntry> byName = new LinkedHashMap<>();
+        final Map<String, EnumSet<IpSupport>> families = new HashMap<>();
+
+        for (JsonElement element : records) {
+            if (element == null || !element.isJsonObject()) continue;
+            final JsonObject record = element.getAsJsonObject();
+            final String type = text(record, "type");
+            final boolean isA = "A".equals(type);
+            final boolean isAAAA = "AAAA".equals(type);
+            if (!(isA && supports(wanted, IpSupport.IPV4)) && !(isAAAA && supports(wanted, IpSupport.IPV6))) continue;
+            final String name = text(record, "name");
+            if (name.isEmpty()) continue;
+
+            final DnsEntry entry = byName.computeIfAbsent(name, key -> {
+                final DnsEntry created = new DnsEntry();
+                created.setIdSubDomain(IdUtil.generate(Length.idShort));
+                created.setSubDomainName(key);
+                created.setDateCreated(System.currentTimeMillis());
+                created.setRecordTypeList(new ArrayList<>());
+                created.setExtraFeatures(new ArrayList<>());
+                return created;
+            });
+            entry.addRecordType(new RecordType(type, text(record, "content")));
+            if (record.has("ttl") && !record.get("ttl").isJsonNull()) entry.setTtl(record.get("ttl").getAsInt());
+            if (record.has("proxied") && !record.get("proxied").isJsonNull()
+                    && entry.getExtraFeatures().stream().noneMatch(feature -> "proxied".equals(feature.getFeatureName()))) {
+                entry.addExtraFeatures(new ExtraFeature("proxied", Boolean.toString(record.get("proxied").getAsBoolean())));
+            }
+            families.computeIfAbsent(name, key -> EnumSet.noneOf(IpSupport.class)).add(isA ? IpSupport.IPV4 : IpSupport.IPV6);
+        }
+
+        final DnsList dnsList = new DnsList();
+        dnsList.setNameDomain(zoneName);
+        byName.forEach((name, entry) -> {
+            final EnumSet<IpSupport> seen = families.get(name);
+            entry.setIpSupport(seen.size() == 2 ? IpSupport.IPV4_AND_IPV6 : seen.iterator().next());
+            dnsList.addDNS(entry);
+        });
+        return dnsList;
+    }
+
+    // ==========================================
+    // MÉTHODE DE MISE À JOUR (PATCH / POST)
+    // ==========================================
+
+    /**
+     * Aligne les enregistrements A et AAAA d'une entrée sur les adresses publiques courantes.
+     *
+     * <p>Rend un résultat typé et non plus un texte : un refus de Cloudflare (403 jeton révoqué, 429
+     * quota, 400 contenu refusé) ou une adresse publique introuvable pour un type que l'entrée doit
+     * maintenir sont des échecs. Un nom absent de la zone, sous quelque forme que ce soit, est une
+     * désynchronisation : l'entrée affichée n'existe plus chez Cloudflare.
+     */
+    public DnsUpdateResult update(DnsEntry info, CloudflareConf cloudflareConf, boolean createEntry, String ipA, String ipAAAA) throws Exception {
+        final String token = cloudflareConf.getTokenAuth();
+        final String recordsUrl = zoneUrl(cloudflareConf) + "/dns_records";
+
+        final String dataVerify = sendRequest(recordsUrl + "?name=" + URLEncoder.encode(info.getSubDomainName(), StandardCharsets.UTF_8),
+                token, "GET", null, REQUEST_TIMEOUT_MS);
+        if (dataVerify.matches("\\d+")) {
+            return DnsUpdateResult.failed("recherche de " + info.getSubDomainName() + " refusée : HTTP " + dataVerify);
+        }
+
+        final JSONObject result = new JSONObject(dataVerify);
+        if (result.isNull("result")) return DnsUpdateResult.failed("réponse Cloudflare sans champ result");
+
+        final JSONArray array = result.getJSONArray("result");
+        if (array.isEmpty()) {
+            return DnsUpdateResult.desynchronized(info.getSubDomainName() + " n'existe plus chez Cloudflare : rechargez la zone");
+        }
+
+        final IpSupport ipSupport = info.getIpSupport();
+        final List<String> existingTypes = new ArrayList<>();
+        final List<String> done = new ArrayList<>();
+        final List<String> errors = new ArrayList<>();
+
+        // Boucle d'écriture / Mise à jour des entrées existantes
+        for (int i = 0; i < array.length(); i++) {
+            final JSONObject jsonRecord = array.optJSONObject(i);
+            if (jsonRecord == null || jsonRecord.isNull("id") || jsonRecord.isNull("content") || jsonRecord.isNull("type")) continue;
+
+            final String remoteType = jsonRecord.getString("type");
+            existingTypes.add(remoteType);
+
+            final boolean isA = "A".equals(remoteType);
+            final boolean maintained = (isA && supports(ipSupport, IpSupport.IPV4))
+                    || ("AAAA".equals(remoteType) && supports(ipSupport, IpSupport.IPV6));
+            if (!maintained) continue;
+
+            final String targetIp = isA ? ipA : ipAAAA;
+            if (targetIp == null || targetIp.isEmpty()) {
+                errors.add(remoteType + " : adresse " + (isA ? "IPv4" : "IPv6") + " publique introuvable");
+                continue;
+            }
+            if (sameAddress(targetIp, jsonRecord.getString("content"))) continue;
+
+            final JSONObject payload = new JSONObject();
+            payload.put("content", targetIp);
+            final String resultUpdate = sendRequest(recordsUrl + "/" + jsonRecord.getString("id"), token, "PATCH", payload.toString(), REQUEST_TIMEOUT_MS);
+            if (resultUpdate.matches("\\d+")) errors.add(remoteType + " : mise à jour refusée, HTTP " + resultUpdate);
+            else done.add(remoteType + " mis à jour");
+        }
+
+        // Section de création d'entrées manquantes si activé
+        if (createEntry) {
+            createMissing(existingTypes, "AAAA", ipAAAA, ipSupport, IpSupport.IPV6, info, token, recordsUrl, done, errors);
+            createMissing(existingTypes, "A", ipA, ipSupport, IpSupport.IPV4, info, token, recordsUrl, done, errors);
+        }
+
+        if (!errors.isEmpty()) {
+            return DnsUpdateResult.failed(String.join(" ; ", errors) + (done.isEmpty() ? "" : " (" + String.join(", ", done) + ")"));
+        }
+        return done.isEmpty() ? DnsUpdateResult.unchanged() : DnsUpdateResult.updated(String.join(", ", done));
+    }
+
+    /**
+     * Traduit le TTL du modèle vers la convention Cloudflare.
+     * <p>
+     * {@code infoDNS.ttl} vaut 0 tant que personne ne l'a renseigné, et ce 0 reste volontairement
+     * neutre : c'est « non précisé », pas « automatique ». Chaque registrar exprime l'automatique à
+     * sa façon, et faire porter la convention de l'un d'eux au modèle la rendrait fausse pour tous
+     * les autres. La traduction appartient donc à cet adaptateur, et à lui seul.
+     * <p>
+     * Chez Cloudflare, l'automatique s'écrit {@code 1} ; envoyer {@code 0} fait rejeter la création
+     * de l'enregistrement.
+     */
+    private int cloudflareTtl(int ttl) {
+        return ttl > 0 ? ttl : 1;
+    }
+
+    // Création d'un type d'enregistrement absent (POST)
+    private void createMissing(List<String> existingTypes, String type, String ip, IpSupport currentSupport, IpSupport targetSupport,
+                               DnsEntry info, String token, String urlCreate, List<String> done, List<String> errors) throws Exception {
+        if (existingTypes.contains(type) || !supports(currentSupport, targetSupport)) return;
+        if (ip == null || ip.isEmpty()) {
+            errors.add("création " + type + " impossible : adresse publique introuvable");
+            return;
+        }
+        final JSONObject payload = new JSONObject();
+        payload.put("type", type);
+        payload.put("name", info.getSubDomainName());
+        payload.put("content", ip);
+        payload.put("ttl", cloudflareTtl(info.getTtl()));
+
+        final String resultCreate = sendRequest(urlCreate, token, "POST", payload.toString(), REQUEST_TIMEOUT_MS);
+        if (resultCreate.matches("\\d+")) errors.add("création " + type + " refusée : HTTP " + resultCreate);
+        else done.add(type + " créé");
+    }
+
+    /**
+     * Deux écritures de la même adresse ? Une adresse IPv6 s'écrit de plusieurs façons — zéros
+     * abrégés ou non, casse — et la comparaison du texte déclenchait une mise à jour à chaque cycle.
+     * Pour une chaîne contenant « : », l'analyseur du JDK ne fait aucune résolution DNS.
+     */
+    static boolean sameAddress(String first, String second) {
+        if (first.equals(second)) return true;
+        if (first.indexOf(':') < 0 || second.indexOf(':') < 0) return false;
+        try {
+            return Arrays.equals(InetAddress.getByName(first).getAddress(), InetAddress.getByName(second).getAddress());
+        } catch (UnknownHostException invalid) {
+            return false;
+        }
+    }
+
+    private static boolean supports(IpSupport current, IpSupport family) {
+        return current == IpSupport.IPV4_AND_IPV6 || current == family;
+    }
+
+    private static String zoneUrl(CloudflareConf conf) {
+        return InternalString.urlVerifyCloudFlare.getValue() + conf.getZoneId();
+    }
+
+    private static JsonObject json(String response) {
+        if (response == null || response.matches("\\d+")) {
+            throw new RuntimeException("Erreur de communication avec Cloudflare. Réponse : " + response);
+        }
+        return JsonParser.parseString(response).getAsJsonObject();
+    }
+
+    private static String text(JsonObject object, String key) {
+        return object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : "";
+    }
+}

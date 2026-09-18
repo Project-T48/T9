@@ -1,0 +1,35 @@
+<!--
+  Service Windows de T9, par WinSW (https://github.com/winsw/winsw).
+  Copier WinSW-x64.exe à côté de ce fichier sous le nom T9-service.exe, puis, en administrateur :
+      T9-service.exe install
+      T9-service.exe start
+
+  Le service lance le superviseur (com.projectt48.T9.server.Supervisor), qui lance T9 dans un
+  processus fils avec -DT9.supervised=true et le relance :
+    - sur le code 75 : redémarrage demandé depuis la console, relance immédiate ;
+    - sur une panne : relance avec délai croissant, abandon après 5 pannes en 10 minutes.
+  WinSW ne relance que le superviseur, s'il abandonne.
+
+  T9 range ses données sous sa propre racine (T9_DATA_DIR, par défaut %ProgramData%\T9).
+
+  Répertoire %BASE% attendu :
+    T9.jar             mvn package
+    lib\*.jar          mvn dependency:copy-dependencies -DoutputDirectory=target/lib -DincludeScope=compile
+    src\main\webapp\   monté par TomcatServer relativement au répertoire de travail
+-->
+<service>
+  <id>T9</id>
+  <name>T9</name>
+  <description>T9 — service DDNS supervisé (redémarrage sur code 75)</description>
+  <executable>%JAVA_HOME%\bin\java.exe</executable>
+  <arguments>-Dfile.encoding=UTF-8 -cp "%BASE%\T9.jar;%BASE%\lib\*" com.projectt48.T9.server.Supervisor</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <stoptimeout>40 sec</stoptimeout>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="2 min"/>
+  <resetfailure>1 hour</resetfailure>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>

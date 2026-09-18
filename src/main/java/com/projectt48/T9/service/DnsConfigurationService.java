@@ -1,0 +1,71 @@
+package com.projectt48.T9.service;
+
+import com.projectt48.T9.enums.RegisterNormalised;
+import com.projectt48.T9.model.DnsEntry;
+import com.projectt48.T9.model.DnsList;
+import com.projectt48.T9.model.Register;
+import com.projectt48.T9.db.DnsListDataBase;
+import jakarta.validation.constraints.NotNull;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static com.projectt48.T9.service.RegisterService.getAllConfigurationRegister;
+
+public class DnsConfigurationService {
+
+    private static final DnsListDataBase repository = new DnsListDataBase();
+
+    protected static DnsList loadDnsConfiguration(String idUser, String idDomain) {
+        if (idUser == null || idUser.isEmpty() || idDomain == null || idDomain.isEmpty()) return null;
+
+        return repository.getDnsListByDomain(idUser, idDomain);
+    }
+
+    public static List<String> getAllIdConf(String idUser) {
+        if (idUser == null || idUser.isEmpty()) return new ArrayList<>();
+
+        List<String> confIds = new ArrayList<>();
+        Map<RegisterNormalised, List<String>> map = new HashMap<>();
+        for (Register register : getAllConfigurationRegister(idUser)) {
+            RegisterNormalised enumRegister = RegisterNormalised.fromIdRegister(register.getIdRegister());
+            map.computeIfAbsent(enumRegister, k -> new ArrayList<>()).addAll(register.getListIdConf());
+        }
+        map.values().forEach(confIds::addAll);
+        return confIds;
+    }
+
+    public static void addConfigurationDNS(@NotNull String idUser, @NotNull String idDomain, @NotNull DnsEntry dns) {
+        if (idDomain == null || dns == null || idUser == null || idUser.isEmpty()) return;
+
+        // SQL MERGE gère l'ajout ou le remplacement nativement
+        repository.saveDns(idUser, idDomain, dns);
+    }
+
+    public static DnsEntry getConfigurationDNS(@NotNull String idUser, @NotNull String idDomain, @NotNull String idSubDomain) {
+        if (idDomain == null || idSubDomain == null || idUser == null || idUser.isEmpty()) return null;
+
+        DnsList container = loadDnsConfiguration(idUser, idDomain);
+        if (container == null) return null;
+
+        for (DnsEntry dns : container.getDnsList()) {
+            if (dns.idSubDomain.equals(idSubDomain)) {
+                return dns;
+            }
+        }
+        return null;
+    }
+
+    public static DnsList getAllConfigurationDNS(@NotNull String idUser, @NotNull String idDomain) {
+        return loadDnsConfiguration(idUser, idDomain);
+    }
+
+    public static void removeConfigurationDNS(@NotNull String idUser, @NotNull String idDomain, @NotNull String idSubDomain) throws Exception {
+        if (idDomain == null || idSubDomain == null || idUser == null || idUser.isEmpty()) return;
+
+        // Suppression ciblée en BDD
+        repository.deleteDns(idUser, idDomain, idSubDomain);
+    }
+}

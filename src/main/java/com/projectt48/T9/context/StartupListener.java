@@ -1,0 +1,51 @@
+package com.projectt48.T9.context;
+
+import com.projectt48.T9.db.DbParam;
+import com.projectt48.T9.enums.LogChannel;
+import com.projectt48.T9.service.InternalSettingService;
+import com.projectt48.T9.service.NetworkChangeDetector;
+import com.projectt48.T9.service.T9ConfigStore;
+import com.projectt48.logFacility.LogAPI;
+import jakarta.servlet.ServletContextEvent;
+import jakarta.servlet.ServletContextListener;
+import jakarta.servlet.annotation.WebListener;
+
+import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
+
+@WebListener
+public class StartupListener implements ServletContextListener {
+
+    @Override
+    public void contextInitialized(ServletContextEvent sce) {
+        // déjà fait par StartedEmbed en embarqué ; nécessaire en déploiement WAR
+        T9ConfigStore.boot();
+        // un redémarrage demandé depuis la console arrête ce qui tourne avant de sortir
+        T9ConfigStore.restart().addDrainHook(StartupListener::stopBackgroundServices);
+        AccountBootstrap.register();
+        // réglage server.runServiceInStartupApp : le moteur DDNS démarre avec le serveur, pour les
+        // utilisateurs actifs et leurs domaines
+        if (InternalSettingService.loadConfiguration().runServiceInStartupApp()) {
+            getInstanceUpdateService().startForEnabledUsers();
+            LogAPI.info(LogChannel.globalLog.getValue(), "moteur DDNS démarré avec le serveur");
+        }
+    }
+
+    @Override
+    public void contextDestroyed(ServletContextEvent sce) {
+        stopBackgroundServices();
+        AccountBootstrap.unregister();
+    }
+
+    /**
+     * Arrête tout ce que T9 fait tourner en arrière-plan.
+     *
+     * <p>Le détecteur de réseau n'était jamais arrêté : son fil pouvait retenir la machine virtuelle à
+     * l'arrêt du serveur, et survivait à un redéploiement. L'ordonnanceur que l'arrêt tentait de fermer,
+     * lui, n'était jamais créé.
+     */
+    static void stopBackgroundServices() {
+        NetworkChangeDetector.getInstance().stop();
+        getInstanceUpdateService().stop();
+        DbParam.stopH2Console();
+    }
+}

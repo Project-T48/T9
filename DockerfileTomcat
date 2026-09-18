@@ -1,0 +1,38 @@
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+RUN powershell -Command Add-WindowsFeature Web-Server
+EXPOSE 8080
+
+LABEL maintainer="t48project@gmail.com"
+LABEL author="Alex De Jong for Project-T48"
+LABEL Date="2023-08-28"
+SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
+
+ENV JAVA_HOME C:\\jdk
+ENV CATALINA_HOME C:\\apache-tomcat
+ENV javaVersion https://download.oracle.com/java/21/latest/jdk-21_windows-x64_bin.zip
+ENV tomcatVersion https://dlcdn.apache.org/tomcat/tomcat-10/v10.1.15/bin/apache-tomcat-10.1.15.zip
+RUN $newPath = ('{0}\bin;{1}' -f $env:JAVA_HOME, $env:PATH); \
+Write-Host ('Updating PATH: {0}' -f $newPath); \
+setx /M PATH $newPath;
+
+RUN [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; \
+Invoke-WebRequest -Uri $env:javaVersion -OutFile jdk.zip;
+RUN Expand-Archive jdk.zip -DestinationPath C:\ ; 
+RUN Move-Item C:\jdk-* $env:JAVA_HOME; 
+RUN Remove-Item -Force jdk.zip;
+
+RUN [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; \
+Invoke-WebRequest -Uri $env:tomcatVersion -OutFile tomcat.zip; 
+RUN Expand-Archive tomcat.zip -DestinationPath C:\ ; 
+RUN Move-Item C:\apache-tomcat-* $env:CATALINA_HOME;
+RUN Remove-Item -Force C:\apache-tomcat-* ;
+RUN Remove-Item -Force tomcat.zip;
+
+COPY context.xml /apache-tomcat/webapps/manager/META-INF/context.xml
+COPY tomcat-users.xml /apache-tomcat/conf/tomcat-users.xml
+
+RUN rm /apache-tomcat/webapps/ROOT -r -force
+ADD build/libs/DnsUpdater.war /apache-tomcat/webapps/ROOT.war
+
+WORKDIR /apache-tomcat/bin
+CMD ["catalina.bat", "run"]

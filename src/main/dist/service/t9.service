@@ -1,0 +1,24 @@
+# Service systemd de T9.
+#   sudo cp t9.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now t9
+#
+# Lance le superviseur, qui lance T9 avec -DT9.supervised=true et le relance sur le code 75
+# (redémarrage demandé depuis la console) ou après une panne. systemd ne relance que le superviseur,
+# s'il abandonne. /opt/t9 contient T9.jar, lib/ (dependency:copy-dependencies, includeScope=compile)
+# et src/main/webapp/. Les données vont sous la racine de T9 (T9_DATA_DIR, /var/lib/t9).
+[Unit]
+Description=T9 - service DDNS supervise
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=t9
+WorkingDirectory=/opt/t9
+ExecStart=/usr/bin/java -Dfile.encoding=UTF-8 -cp /opt/t9/T9.jar:/opt/t9/lib/* com.projectt48.T9.server.Supervisor
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

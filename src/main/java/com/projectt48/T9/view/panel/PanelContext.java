@@ -1,0 +1,110 @@
+/*
+ *
+ */
+package com.projectt48.T9.view.panel;
+
+import com.projectt48.T9.configstore.ApplyMode;
+import com.projectt48.T9.configstore.ConfigSection;
+import com.projectt48.T9.configstore.ConfigStore;
+import com.projectt48.T9.configstore.ConfigStoreException;
+import com.projectt48.T9.configstore.RestartCoordinator;
+import com.projectt48.T9.configstore.SnapshotService;
+
+import java.io.Serializable;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * Ce qu'un écran d'exploitation reçoit de l'application : son socle de configuration, la langue de
+ * la session, l'utilisateur, et les gestes propres à l'application.
+ *
+ * <p>Les écrans de {@code view.panel} ne connaissent que ceci : ils sont repris tels quels d'une
+ * application à l'autre.
+ *
+ * @param translator   clé → texte, dans la langue de la session
+ * @param actor        l'utilisateur à inscrire dans les révisions et l'audit
+ * @param redeploy     le redéploiement de l'application ; {@code null} si elle n'en a pas
+ * @param logChannels  les canaux de journal consultables
+ */
+public record PanelContext(ConfigStore store,
+                           SnapshotService snapshots,
+                           RestartCoordinator restart,
+                           Function<String, String> translator,
+                           Supplier<String> actor,
+                           Runnable redeploy,
+                           List<String> logChannels) {
+
+    private static final System.Logger LOG = System.getLogger(PanelContext.class.getName());
+    private static final DateTimeFormatter DATE_TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
+
+    public PanelContext {
+        logChannels = logChannels == null ? List.of() : List.copyOf(logChannels);
+    }
+
+    public String translate(String key) {
+        return translator.apply(key);
+    }
+
+    public String currentActor() {
+        return actor.get();
+    }
+
+    public Optional<Runnable> redeployAction() {
+        return Optional.ofNullable(redeploy);
+    }
+
+    public void audit(String action, String target, String details) {
+        if (store.audit() != null) store.audit().record(currentActor(), action, target, details);
+    }
+
+    /**
+     * Exécute un geste d'exploitation ; un refus ou une panne s'affichent au lieu de faire tomber
+     * l'écran.
+     */
+    public void attempt(Runnable action) {
+        try {
+            action.run();
+        } catch (ConfigStoreException refused) {
+            PanelDialogs.notify(translate("CsActionFailed") + " : " + refused.getMessage(), false);
+        } catch (RuntimeException failure) {
+            LOG.log(System.Logger.Level.WARNING, "geste d'exploitation en échec", failure);
+            PanelDialogs.notify(translate("CsActionFailed") + " : " + failure.getMessage(), false);
+        }
+    }
+
+    /** Demande confirmation, puis le redémarrage supervisé. */
+    public void confirmRestart() {
+        PanelDialogs.confirm(this, translate("CsRestart"), translate("CsRestartConfirm"), () -> {
+            final boolean accepted = restart.requestRestart(currentActor(), "console", Duration.ofSeconds(3));
+            PanelDialogs.notify(translate(accepted ? "CsRestartRequested" : "CsRestartRefused"), accepted);
+        });
+    }
+
+    /**
+     * Enregistre une section selon son mode : déposée pour le prochain démarrage, activée à chaud, ou
+     * activée puis redéployée après confirmation.
+     */
+    public <T extends Serializable> void save(ConfigSection<T> section, T value) {
+        final Runnable write = () -> {
+            store.write(section, value, section.mode(), currentActor(), "console");
+            if (section.mode() == ApplyMode.REDEPLOY) redeployAction().ifPresent(Runnable::run);
+            PanelDialogs.notify(translate(section.mode() == ApplyMode.RESTART ? "CsSavedPending" : "CsSaved"), true);
+        };
+        if (section.mode() == ApplyMode.REDEPLOY && redeploy != null) {
+            PanelDialogs.confirm(this, translate("CsRedeploy"), translate("CsRedeployConfirm"), write);
+        } else {
+            attempt(write);
+        }
+    }
+
+    public static String formatTime(long epochMillis) {
+        return DATE_TIME.format(Instant.ofEpochMilli(epochMillis));
+    }
+}

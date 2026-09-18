@@ -1,0 +1,85 @@
+package com.projectt48.T9.view.admin;
+
+import com.projectt48.T9.context.I18n;
+import com.projectt48.T9.model.CloudflareConf;
+import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
+import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
+import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.PasswordFieldRow;
+import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.TextFieldRow;
+import com.vaadin.flow.component.Composite;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.PasswordField;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.binder.Binder;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.function.Consumer;
+
+import static com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass.buttonBlue;
+
+/**
+ * Les identifiants d'une zone Cloudflare. En création, la zone et le jeton sont saisis ; en
+ * modification, la zone est figée et le jeton enregistré n'est jamais renvoyé au navigateur : le champ
+ * reste vide, et vide, il conserve le jeton en place.
+ */
+public final class CloudflareRegisterForm extends Composite<VerticalLayout> {
+
+    private final Binder<CloudflareConf> binder = new Binder<>(CloudflareConf.class);
+    private final CloudflareConf model;
+    private Consumer<CloudflareConf> submitListener;
+
+    /** Création d'une configuration pour le registrar {@code idRegister}. */
+    public CloudflareRegisterForm(@NotNull String idRegister) {
+        this.model = new CloudflareConf();
+        this.model.setIdRegister(idRegister);
+        init(false);
+    }
+
+    /** Modification d'une configuration existante. */
+    public CloudflareRegisterForm(@NotNull CloudflareConf existing) {
+        this.model = existing;
+        init(true);
+    }
+
+    private void init(boolean editing) {
+        final TextField zoneIdField = new TextField();
+        zoneIdField.setWidthFull();
+        zoneIdField.setReadOnly(editing);
+        zoneIdField.setRequired(true);
+
+        final PasswordField tokenAuthField = new PasswordField();
+        tokenAuthField.setWidthFull();
+
+        binder.forField(zoneIdField)
+                .asRequired(I18n.translate(I18n.Bundle.general, "formZoneIdRequired"))
+                .bind(CloudflareConf::getZoneId, CloudflareConf::setZoneId);
+        if (editing) {
+            // le jeton enregistré n'est pas lié au champ : il serait envoyé au navigateur, et lisible
+            // par le bouton d'affichage du champ mot de passe
+            tokenAuthField.setPlaceholder(I18n.translate(I18n.Bundle.general, "formZoneTokenKeep"));
+        } else {
+            tokenAuthField.setRequired(true);
+            binder.forField(tokenAuthField)
+                    .asRequired(I18n.translate(I18n.Bundle.general, "formZoneTokenRequired"))
+                    .bind(CloudflareConf::getTokenAuth, CloudflareConf::setTokenAuth);
+        }
+        binder.readBean(model);
+
+        final Button submitButton = new Button(I18n.translate(I18n.Bundle.general, "formButtonVerifyAndCreateConf"), event -> {
+            if (!binder.writeBeanIfValid(model)) return;
+            if (editing && !tokenAuthField.isEmpty()) model.setTokenAuth(tokenAuthField.getValue().trim());
+            if (submitListener != null) submitListener.accept(model);
+        });
+
+        final FormComposant form = new FormComposant();
+        form.add(new TextFieldRow(I18n.translate(I18n.Bundle.general, "formZoneId"), I18n.translate(I18n.Bundle.general, "formZoneIdHelp"), zoneIdField, false),
+                new PasswordFieldRow(I18n.translate(I18n.Bundle.general, "formZoneToken"), I18n.translate(I18n.Bundle.general, "formZoneTokenHelp"), tokenAuthField, false),
+                new ButtonRow(buttonBlue, submitButton, false));
+        getContent().add(form);
+    }
+
+    public void setFormSubmitListener(Consumer<CloudflareConf> submitListener) {
+        this.submitListener = submitListener;
+    }
+}
