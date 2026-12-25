@@ -6,7 +6,7 @@
 
     <groupId>com.projectt48</groupId>
     <artifactId>T9</artifactId>
-    <version>1.2.2</version>
+    <version>1.2.3</version>
     <packaging>jar</packaging>
     <name>T9</name>
 
@@ -22,10 +22,10 @@
 
         <vaadin.version>25.4.1</vaadin.version>
 
-        <projectt48.logfacility.version>1.2.8</projectt48.logfacility.version>
+        <projectt48.logfacility.version>1.2.9</projectt48.logfacility.version>
         <projectt48.globalModel.version>1.0.0</projectt48.globalModel.version>
-        <projectt48.t10.version>0.0.187</projectt48.t10.version>
-        <globalEncrypt-vector.version>1.12.2</globalEncrypt-vector.version>
+        <projectt48.t10.version>0.0.188</projectt48.t10.version>
+        <globalEncrypt-vector.version>1.12.3</globalEncrypt-vector.version>
         <projectt48.vaadinUi.version>3.3.3</projectt48.vaadinUi.version>
 
         <tomcat.version>11.0.30</tomcat.version>

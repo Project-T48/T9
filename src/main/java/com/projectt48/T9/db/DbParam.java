@@ -2,7 +2,9 @@ package com.projectt48.T9.db;
 
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.functions.DbCredentialFile;
+import com.projectt48.T9.projectfiles.AccessRights;
 import com.projectt48.T9.projectfiles.ProjectFiles;
+import com.projectt48.T9.projectfiles.ProjectFilesException;
 import com.projectt48.logFacility.LogAPI;
 
 import com.projectt48.T9.records.DbCredentials;
@@ -12,7 +14,6 @@ import com.projectt48.T9.service.T9ConfigStore;
 import org.h2.tools.Server;
 
 import java.io.File;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -120,8 +121,8 @@ public class DbParam {
 
     public static Connection getConnection() throws SQLException {
         try {
-            ProjectFiles.createFolder(Path.of(DB_DIR));
-        } catch (UncheckedIOException e) {
+            AccessRights.createFolder(Path.of(DB_DIR));
+        } catch (ProjectFilesException e) {
             throw new SQLException("répertoire de la base inaccessible : " + DB_DIR, e);
         }
         final Properties props = new Properties();

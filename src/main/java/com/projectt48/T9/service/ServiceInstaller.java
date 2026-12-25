@@ -2,10 +2,13 @@ package com.projectt48.T9.service;
 
 import com.projectt48.T9.enums.CommonDir;
 import com.projectt48.T9.projectfiles.ProjectFiles;
+import com.projectt48.T9.projectfiles.ProjectFilesException;
+import com.projectt48.T9.projectfiles.ProjectRoot;
+import com.projectt48.T9.projectfiles.StoredFile;
+import com.projectt48.T9.projectfiles.TemporaryFiles;
 import com.projectt48.T9.server.Supervisor;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,10 +64,10 @@ public final class ServiceInstaller {
     public static Path generate() {
         requireAllowed();
         try {
-            final Path file = directory().resolve(windows() ? WINSW_XML : SYSTEMD_UNIT);
-            ProjectFiles.writeText(file, windows() ? winswDescriptor() : systemdUnit());
-            return file;
-        } catch (UncheckedIOException e) {
+            final StoredFile file = ProjectFiles.project().file(CommonDir.serviceDir, windows() ? WINSW_XML : SYSTEMD_UNIT);
+            file.write(windows() ? winswDescriptor() : systemdUnit());
+            return file.path();
+        } catch (ProjectFilesException e) {
             throw new IllegalStateException("descripteur de service non écrit : " + e.getMessage(), e);
         }
     }
@@ -97,7 +100,7 @@ public final class ServiceInstaller {
         final StringBuilder arguments = new StringBuilder();
         for (String option : jvmOptions()) arguments.append(windowsArgument(option)).append(' ');
         arguments.append("-cp \"").append(classpath()).append("\" ").append(Supervisor.class.getName());
-        final String dataDir = ProjectFiles.isRootGiven() ? ProjectFiles.appRoot().toString() : null;
+        final String dataDir = ProjectRoot.isGiven() ? ProjectRoot.path().toString() : null;
         return "<service>\n"
                 + "  <id>" + SERVICE_ID + "</id>\n"
                 + "  <name>" + SERVICE_ID + "</name>\n"
@@ -115,7 +118,7 @@ public final class ServiceInstaller {
     }
 
     static String systemdUnit() {
-        final String dataDir = ProjectFiles.isRootGiven() ? ProjectFiles.appRoot().toString() : null;
+        final String dataDir = ProjectRoot.isGiven() ? ProjectRoot.path().toString() : null;
         return "[Unit]\n"
                 + "Description=T9 - service DDNS supervise\n"
                 + "After=network-online.target\n"
@@ -157,7 +160,7 @@ public final class ServiceInstaller {
     private static CommandResult run(List<String> command) {
         Path output = null;
         try {
-            output = Files.createTempFile("t9-service-", ".log");
+            output = TemporaryFiles.file("t9-service-", ".log");
             final Process process = new ProcessBuilder(command)
                     .redirectErrorStream(true)
                     .redirectOutput(output.toFile())

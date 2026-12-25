@@ -3,7 +3,12 @@
  */
 package com.projectt48.T9.configstore;
 
+import com.projectt48.T9.projectfiles.FileFormat;
+import com.projectt48.T9.projectfiles.Folder;
+import com.projectt48.T9.projectfiles.ObjectText;
 import com.projectt48.T9.projectfiles.ProjectFiles;
+import com.projectt48.T9.projectfiles.ProjectFilesException;
+import com.projectt48.T9.projectfiles.StoredFile;
 
 import java.io.IOException;
 import java.io.Serializable;
@@ -68,6 +73,7 @@ public final class ConfigStore {
     private static final ConcurrentHashMap<Path, ReentrantLock> LOCKS = new ConcurrentHashMap<>();
 
     private final Path root;
+    private final ProjectFiles files;
     private final int retention;
     private final AuditTrail audit;
     private final Map<String, ConfigSection<?>> sections = new LinkedHashMap<>();
@@ -82,6 +88,7 @@ public final class ConfigStore {
      */
     public ConfigStore(Path root, int retention, AuditTrail audit) {
         this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+        this.files = ProjectFiles.at(this.root);
         this.retention = Math.max(2, retention);
         this.audit = audit;
     }
@@ -135,7 +142,7 @@ public final class ConfigStore {
             final Object again = cache.get(section.id());
             if (section.type().isInstance(again)) return section.type().cast(again);
 
-            T value = fromXmlQuietly(section, ProjectFiles.readText(activeFile(section)));
+            T value = fromXmlQuietly(section, activeFile(section).text());
             if (value == null) value = section.defaults().get();
             if (value != null) cache.put(section.id(), value);
             return value;
@@ -143,7 +150,7 @@ public final class ConfigStore {
     }
 
     public boolean hasActive(ConfigSection<?> section) {
-        return Files.isRegularFile(activeFile(section));
+        return activeFile(section).exists();
     }
 
     public <T extends Serializable> Optional<T> pending(ConfigSection<T> section) {
@@ -151,7 +158,7 @@ public final class ConfigStore {
     }
 
     public boolean hasPending(ConfigSection<?> section) {
-        return Files.isRegularFile(pendingFile(section));
+        return pendingFile(section).exists();
     }
 
     public boolean hasAnyPending() {
@@ -186,14 +193,14 @@ public final class ConfigStore {
     public SectionState state(ConfigSection<?> section) {
         return locked(section, () -> {
             final RevisionManifest manifest = loadManifest(section);
-            final String activeXml = ProjectFiles.readText(activeFile(section));
+            final String activeXml = activeFile(section).text();
             final Revision active = manifest.withStatus(RevisionStatus.ACTIVE).orElse(null);
             final boolean readable = activeXml == null || fromXmlQuietly(section, activeXml) != null;
             final boolean intact = activeXml == null
                     ? active == null
                     : active != null && active.sha256().equals(StoredText.sha256(activeXml));
             return new SectionState(section.id(), section.mode(),
-                    activeXml != null, Files.isRegularFile(pendingFile(section)), readable, intact,
+                    activeXml != null, pendingFile(section).exists(), readable, intact,
                     active,
                     manifest.withStatus(RevisionStatus.PENDING).orElse(null),
                     manifest.withStatus(RevisionStatus.FAILED).orElse(null));
@@ -206,7 +213,7 @@ public final class ConfigStore {
     }
 
     public String toXml(Serializable value) {
-        return ProjectFiles.toText(value, ProjectFiles.Format.XML);
+        return ObjectText.of(value, FileFormat.XML);
     }
 
     /** La valeur d'un XML pour cette section, ou {@code null} s'il ne se lit pas. */
@@ -238,13 +245,13 @@ public final class ConfigStore {
     public <T extends Serializable> Revision stage(ConfigSection<T> section, T value, String actor, String comment) {
         final Prepared<T> prepared = prepare(section, value);
 
-        final Revision revision = locked(section, () -> {
+        final Revision revision = changing(section, () -> {
             final RevisionManifest manifest = loadManifest(section);
             manifest.transition(RevisionStatus.PENDING, RevisionStatus.DISCARDED);
             final Revision created = new Revision(manifest.nextRev(), System.currentTimeMillis(), actor,
                     ApplyMode.RESTART, RevisionStatus.PENDING, StoredText.sha256(prepared.xml()), comment);
-            ProjectFiles.writeText(historyFile(section, created.rev()), prepared.xml());
-            ProjectFiles.writeText(pendingFile(section), prepared.xml());
+            historyFile(section, created.rev()).write(prepared.xml());
+            pendingFile(section).write(prepared.xml());
             manifest.add(created);
             prune(section, manifest);
             saveManifest(section, manifest);
@@ -263,13 +270,13 @@ public final class ConfigStore {
         if (mode == ApplyMode.RESTART) return stage(section, value, actor, comment);
         final Prepared<T> prepared = prepare(section, value);
 
-        final Revision revision = locked(section, () -> {
+        final Revision revision = changing(section, () -> {
             final RevisionManifest manifest = loadManifest(section);
             manifest.transition(RevisionStatus.ACTIVE, RevisionStatus.ARCHIVED);
             final Revision created = new Revision(manifest.nextRev(), System.currentTimeMillis(), actor,
                     mode, RevisionStatus.ACTIVE, StoredText.sha256(prepared.xml()), comment);
-            ProjectFiles.writeText(historyFile(section, created.rev()), prepared.xml());
-            ProjectFiles.writeText(activeFile(section), prepared.xml());
+            historyFile(section, created.rev()).write(prepared.xml());
+            activeFile(section).write(prepared.xml());
             manifest.add(created);
             prune(section, manifest);
             saveManifest(section, manifest);
@@ -289,8 +296,9 @@ public final class ConfigStore {
     public <T extends Serializable> PromotionResult promote(ConfigSection<T> section, String actor) {
         final List<T> promoted = new ArrayList<>(1);
 
-        final PromotionResult result = locked(section, () -> {
-            final String xml = ProjectFiles.readText(pendingFile(section));
+        if (!Files.isDirectory(sectionDir(section))) return PromotionResult.none(section.id());
+        final PromotionResult result = changing(section, () -> {
+            final String xml = pendingFile(section).text();
             if (xml == null) return PromotionResult.none(section.id());
 
             final RevisionManifest manifest = loadManifest(section);
@@ -307,15 +315,15 @@ public final class ConfigStore {
             if (error != null) {
                 manifest.replace(pendingRevision.withStatus(RevisionStatus.FAILED,
                         join(pendingRevision.comment(), error)));
-                Files.deleteIfExists(pendingFile(section));
+                pendingFile(section).delete();
                 saveManifest(section, manifest);
                 return PromotionResult.failed(section.id(), pendingRevision.rev(), error);
             }
 
             manifest.transition(RevisionStatus.ACTIVE, RevisionStatus.ARCHIVED);
             manifest.replace(pendingRevision.withStatus(RevisionStatus.ACTIVE));
-            ProjectFiles.writeText(activeFile(section), xml);
-            Files.deleteIfExists(pendingFile(section));
+            activeFile(section).write(xml);
+            pendingFile(section).delete();
             prune(section, manifest);
             saveManifest(section, manifest);
             cache.put(section.id(), value);
@@ -335,8 +343,9 @@ public final class ConfigStore {
 
     /** Retire la valeur en attente. @return vrai si quelque chose attendait */
     public boolean discard(ConfigSection<?> section, String actor) {
-        final boolean removed = locked(section, () -> {
-            final boolean existed = Files.deleteIfExists(pendingFile(section));
+        if (!Files.isDirectory(sectionDir(section))) return false;
+        final boolean removed = changing(section, () -> {
+            final boolean existed = pendingFile(section).delete();
             final RevisionManifest manifest = loadManifest(section);
             final boolean listed = manifest.withStatus(RevisionStatus.PENDING).isPresent();
             if (listed) {
@@ -367,12 +376,13 @@ public final class ConfigStore {
      * @return les révisions créées
      */
     public List<Revision> adoptExternalChanges(ConfigSection<?> section) {
-        final List<Revision> adopted = locked(section, () -> {
+        if (!Files.isDirectory(sectionDir(section))) return List.of();
+        final List<Revision> adopted = changing(section, () -> {
             final RevisionManifest manifest = loadManifest(section);
             final List<Revision> created = new ArrayList<>(2);
             boolean changed = false;
 
-            final String activeXml = ProjectFiles.readText(activeFile(section));
+            final String activeXml = activeFile(section).text();
             final Optional<Revision> active = manifest.withStatus(RevisionStatus.ACTIVE);
             if (activeXml != null && active.map(r -> !r.sha256().equals(StoredText.sha256(activeXml))).orElse(true)) {
                 manifest.transition(RevisionStatus.ACTIVE, RevisionStatus.ARCHIVED);
@@ -383,7 +393,7 @@ public final class ConfigStore {
                 changed = true;
             }
 
-            final String pendingXml = ProjectFiles.readText(pendingFile(section));
+            final String pendingXml = pendingFile(section).text();
             final Optional<Revision> pending = manifest.withStatus(RevisionStatus.PENDING);
             if (pendingXml != null && pending.map(r -> !r.sha256().equals(StoredText.sha256(pendingXml))).orElse(true)) {
                 manifest.transition(RevisionStatus.PENDING, RevisionStatus.DISCARDED);
@@ -428,7 +438,7 @@ public final class ConfigStore {
 
         final String xml;
         try {
-            xml = ProjectFiles.toText(value, ProjectFiles.Format.XML);
+            xml = ObjectText.of(value, FileFormat.XML);
         } catch (RuntimeException e) {
             throw new ConfigStoreException("section " + section.id() + " : sérialisation impossible", e);
         }
@@ -441,7 +451,7 @@ public final class ConfigStore {
                            RevisionStatus status, ApplyMode mode) {
         final Revision created = new Revision(manifest.nextRev(), System.currentTimeMillis(), ACTOR_FILE,
                 mode, status, StoredText.sha256(xml), "modification externe du fichier");
-        ProjectFiles.writeText(historyFile(section, created.rev()), xml);
+        historyFile(section, created.rev()).write(xml);
         manifest.add(created);
         return created;
     }
@@ -453,24 +463,24 @@ public final class ConfigStore {
         final int excess = manifest.getRevisions().size() - retention;
         for (int index = 0; index < excess && index < removable.size(); index++) {
             final int rev = removable.get(index).rev();
-            Files.deleteIfExists(historyFile(section, rev));
+            historyFile(section, rev).delete();
             manifest.remove(rev);
         }
     }
 
     private RevisionManifest loadManifest(ConfigSection<?> section) throws IOException {
-        final Path file = manifestFile(section);
-        final String xml = ProjectFiles.readText(file);
+        final StoredFile file = manifestFile(section);
+        final String xml = file.text();
         RevisionManifest manifest = null;
         if (xml != null) {
             try {
-                manifest = ProjectFiles.fromText(xml, ProjectFiles.Format.XML, RevisionManifest.class);
+                manifest = ObjectText.read(xml, FileFormat.XML, RevisionManifest.class);
             } catch (RuntimeException e) {
                 LOG.log(System.Logger.Level.WARNING, "manifeste illisible : " + file + " — " + e.getMessage());
             }
             if (manifest == null) {
                 // mis de côté, jamais écrasé : il reste la seule trace des auteurs et des instants
-                Files.copy(file, file.resolveSibling(MANIFEST_FILE + ".corrupt-" + System.currentTimeMillis()),
+                Files.copy(file.path(), file.path().resolveSibling(MANIFEST_FILE + ".corrupt-" + System.currentTimeMillis()),
                         StandardCopyOption.REPLACE_EXISTING);
             }
         }
@@ -479,7 +489,7 @@ public final class ConfigStore {
     }
 
     private void saveManifest(ConfigSection<?> section, RevisionManifest manifest) {
-        ProjectFiles.writeText(manifestFile(section), ProjectFiles.toText(manifest, ProjectFiles.Format.XML));
+        manifestFile(section).write(ObjectText.of(manifest, FileFormat.XML));
     }
 
     private int highestHistoryRev(ConfigSection<?> section) throws IOException {
@@ -495,17 +505,17 @@ public final class ConfigStore {
 
     private <T extends Serializable> T fromXmlQuietly(ConfigSection<T> section, String xml) {
         try {
-            return xml == null ? null : ProjectFiles.fromText(xml, ProjectFiles.Format.XML, section.type());
+            return xml == null ? null : ObjectText.read(xml, FileFormat.XML, section.type());
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "section " + section.id() + " illisible : " + e.getMessage());
             return null;
         }
     }
 
-    private String readRaw(Path file) {
+    private String readRaw(StoredFile file) {
         try {
-            return ProjectFiles.readText(file);
-        } catch (UncheckedIOException e) {
+            return file.text();
+        } catch (ProjectFilesException e) {
             throw new ConfigStoreException("lecture impossible : " + file, e);
         }
     }
@@ -543,30 +553,41 @@ public final class ConfigStore {
         lock.lock();
         try {
             return action.run();
-        } catch (IOException | UncheckedIOException e) {
+        } catch (IOException | UncheckedIOException | ProjectFilesException e) {
             throw new ConfigStoreException("section " + section.id() + " : " + e.getMessage(), e);
         } finally {
             lock.unlock();
         }
     }
 
+    /** Seul sur la section, autres programmes compris : le manifeste est lu, changé et réécrit sans que rien ne s'intercale. */
+    private <R> R changing(ConfigSection<?> section, IoAction<R> action) {
+        return locked(section, () -> manifestFile(section).alone(() -> {
+            try {
+                return action.run();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }));
+    }
+
     Path sectionDir(ConfigSection<?> section) {
         return root.resolve(section.id());
     }
 
-    private Path activeFile(ConfigSection<?> section) {
-        return sectionDir(section).resolve(ACTIVE_FILE);
+    private StoredFile activeFile(ConfigSection<?> section) {
+        return files.file(Folder.of(section.id()), ACTIVE_FILE);
     }
 
-    private Path pendingFile(ConfigSection<?> section) {
-        return sectionDir(section).resolve(PENDING_FILE);
+    private StoredFile pendingFile(ConfigSection<?> section) {
+        return files.file(Folder.of(section.id()), PENDING_FILE);
     }
 
-    private Path manifestFile(ConfigSection<?> section) {
-        return sectionDir(section).resolve(MANIFEST_FILE);
+    private StoredFile manifestFile(ConfigSection<?> section) {
+        return files.file(Folder.of(section.id()), MANIFEST_FILE);
     }
 
-    private Path historyFile(ConfigSection<?> section, int rev) {
-        return sectionDir(section).resolve(HISTORY_DIR).resolve(String.format("r%04d.xml", rev));
+    private StoredFile historyFile(ConfigSection<?> section, int rev) {
+        return files.file(Folder.of(section.id()).sub(HISTORY_DIR), String.format("r%04d.xml", rev));
     }
 }
