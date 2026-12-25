@@ -19,8 +19,8 @@ public record AuditEntry(long timestamp, String actor, String action, String tar
 
     public AuditEntry {
         if (actor == null || actor.isBlank()) actor = ConfigStore.ACTOR_SYSTEM;
-        if (action == null) action = "";
-        if (target == null) target = "";
-        if (details == null) details = "";
+        action = action == null ? "" : StoredText.plain(action);
+        target = target == null ? "" : StoredText.plain(target);
+        details = details == null ? "" : StoredText.plain(details);
     }
 }

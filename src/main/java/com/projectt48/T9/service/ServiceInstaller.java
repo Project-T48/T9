@@ -1,10 +1,11 @@
 package com.projectt48.T9.service;
 
 import com.projectt48.T9.enums.CommonDir;
-import com.projectt48.T9.functions.PathUtil;
+import com.projectt48.T9.projectfiles.ProjectFiles;
 import com.projectt48.T9.server.Supervisor;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,18 +54,17 @@ public final class ServiceInstaller {
     }
 
     public static Path directory() {
-        return Path.of(PathUtil.getPath(CommonDir.serviceDir, null));
+        return ProjectFiles.project().folder(CommonDir.serviceDir);
     }
 
     /** Écrit le descripteur de la plateforme courante. @return le fichier écrit */
     public static Path generate() {
         requireAllowed();
         try {
-            Files.createDirectories(directory());
             final Path file = directory().resolve(windows() ? WINSW_XML : SYSTEMD_UNIT);
-            Files.writeString(file, windows() ? winswDescriptor() : systemdUnit(), StandardCharsets.UTF_8);
+            ProjectFiles.writeText(file, windows() ? winswDescriptor() : systemdUnit());
             return file;
-        } catch (IOException e) {
+        } catch (UncheckedIOException e) {
             throw new IllegalStateException("descripteur de service non écrit : " + e.getMessage(), e);
         }
     }
@@ -97,7 +97,7 @@ public final class ServiceInstaller {
         final StringBuilder arguments = new StringBuilder();
         for (String option : jvmOptions()) arguments.append(windowsArgument(option)).append(' ');
         arguments.append("-cp \"").append(classpath()).append("\" ").append(Supervisor.class.getName());
-        final String dataDir = System.getenv("T9_DATA_DIR");
+        final String dataDir = ProjectFiles.isRootGiven() ? ProjectFiles.appRoot().toString() : null;
         return "<service>\n"
                 + "  <id>" + SERVICE_ID + "</id>\n"
                 + "  <name>" + SERVICE_ID + "</name>\n"
@@ -115,7 +115,7 @@ public final class ServiceInstaller {
     }
 
     static String systemdUnit() {
-        final String dataDir = System.getenv("T9_DATA_DIR");
+        final String dataDir = ProjectFiles.isRootGiven() ? ProjectFiles.appRoot().toString() : null;
         return "[Unit]\n"
                 + "Description=T9 - service DDNS supervise\n"
                 + "After=network-online.target\n"

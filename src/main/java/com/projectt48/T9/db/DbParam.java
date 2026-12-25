@@ -1,11 +1,10 @@
 package com.projectt48.T9.db;
 
 import com.projectt48.T9.enums.LogChannel;
-import com.projectt48.T9.functions.PathUtil;
+import com.projectt48.T9.functions.DbCredentialFile;
+import com.projectt48.T9.projectfiles.ProjectFiles;
 import com.projectt48.logFacility.LogAPI;
-import com.projectt48.T9.functions.SaveUtil;
 
-import java.io.IOException;
 import com.projectt48.T9.records.DbCredentials;
 import com.projectt48.T9.records.H2ConnectionInfo;
 import com.projectt48.T9.records.H2ConsoleSetting;
@@ -13,6 +12,7 @@ import com.projectt48.T9.service.T9ConfigStore;
 import org.h2.tools.Server;
 
 import java.io.File;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -23,11 +23,10 @@ import java.util.List;
 import java.util.Properties;
 
 import static com.projectt48.T9.enums.CommonDir.*;
-import static com.projectt48.T9.functions.PathUtil.getPath;
 
 public class DbParam {
 
-    private static final String DB_DIR = getPath(userDbConf, null);
+    private static final String DB_DIR = ProjectFiles.project().getPath(userDbConf, null);
     private static final String DB_NAME = T9global.getValue();
     private static final String USER = "sa";
     private static final String CHANNEL = LogChannel.globalLog.getValue();
@@ -121,8 +120,8 @@ public class DbParam {
 
     public static Connection getConnection() throws SQLException {
         try {
-            PathUtil.createDirectories(Path.of(DB_DIR));
-        } catch (IOException e) {
+            ProjectFiles.createFolder(Path.of(DB_DIR));
+        } catch (UncheckedIOException e) {
             throw new SQLException("répertoire de la base inaccessible : " + DB_DIR, e);
         }
         final Properties props = new Properties();
@@ -133,12 +132,12 @@ public class DbParam {
     }
 
     private static String password() {
-        final DbCredentials credentials = SaveUtil.generatePasswordBase(configurationDb, DB_NAME);
+        final DbCredentials credentials = DbCredentialFile.ensure(configurationDb, DB_NAME);
         return credentials.filePasswordHex() + " " + credentials.userPassword();
     }
 
     private static String backupPassword() {
-        return String.valueOf(SaveUtil.generatePasswordBase(configurationDb, DB_NAME).userPassword());
+        return String.valueOf(DbCredentialFile.ensure(configurationDb, DB_NAME).userPassword());
     }
 
     private static String literal(String value) {

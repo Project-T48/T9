@@ -2,6 +2,7 @@ package com.projectt48.T9.view.admin;
 
 import com.projectt48.T9.configstore.ApplyMode;
 import com.projectt48.T9.db.DbParam;
+import com.projectt48.T9.projectfiles.ProjectFiles;
 import com.projectt48.T9.records.H2ConnectionInfo;
 import com.projectt48.T9.records.H2ConsoleSetting;
 import com.projectt48.T9.service.T9ConfigStore;
@@ -25,6 +26,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -136,9 +138,9 @@ public final class T9DatabasePart extends Composite<VerticalLayout> {
         final Path file = directory().resolve("db-" + LocalDateTime.now().format(STAMP)
                 + (label == null ? "" : "-" + label) + EXTENSION);
         try {
-            Files.createDirectories(file.getParent());
+            ProjectFiles.createFolder(file.getParent());
             DbParam.backupTo(file);
-        } catch (IOException | SQLException e) {
+        } catch (UncheckedIOException | SQLException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
         context.audit("h2.backup", "database", file.getFileName().toString());

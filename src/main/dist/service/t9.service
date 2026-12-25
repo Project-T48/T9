@@ -5,7 +5,8 @@
 # Lance le superviseur, qui lance T9 avec -DT9.supervised=true et le relance sur le code 75
 # (redémarrage demandé depuis la console) ou après une panne. systemd ne relance que le superviseur,
 # s'il abandonne. /opt/t9 contient T9.jar, lib/ (dependency:copy-dependencies, includeScope=compile)
-# et src/main/webapp/. Les données vont sous la racine de T9 (T9_DATA_DIR, /var/lib/t9).
+# et src/main/webapp/. Les données vont sous la racine de T9 (T9_DATA_DIR, /var/lib/project-t48/T9).
+# Le compte t9 doit pouvoir y créer ses dossiers : sudo install -d -o t9 -g t9 /var/lib/project-t48
 [Unit]
 Description=T9 - service DDNS supervise
 After=network-online.target

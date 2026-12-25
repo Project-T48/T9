@@ -32,7 +32,7 @@ public record Revision(int rev,
         if (applyMode == null) applyMode = ApplyMode.HOT;
         if (status == null) status = RevisionStatus.ARCHIVED;
         if (sha256 == null) sha256 = "";
-        if (comment == null) comment = "";
+        comment = comment == null ? "" : StoredText.plain(comment);
     }
 
     public Revision withStatus(RevisionStatus newStatus) {

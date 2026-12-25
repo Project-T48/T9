@@ -3,8 +3,11 @@
  */
 package com.projectt48.T9.configstore;
 
+import com.projectt48.T9.projectfiles.ProjectFiles;
+
 import java.io.IOException;
 import java.io.Serializable;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -132,7 +135,7 @@ public final class ConfigStore {
             final Object again = cache.get(section.id());
             if (section.type().isInstance(again)) return section.type().cast(again);
 
-            T value = fromXmlQuietly(section, XmlFileIo.read(activeFile(section)));
+            T value = fromXmlQuietly(section, ProjectFiles.readText(activeFile(section)));
             if (value == null) value = section.defaults().get();
             if (value != null) cache.put(section.id(), value);
             return value;
@@ -183,12 +186,12 @@ public final class ConfigStore {
     public SectionState state(ConfigSection<?> section) {
         return locked(section, () -> {
             final RevisionManifest manifest = loadManifest(section);
-            final String activeXml = XmlFileIo.read(activeFile(section));
+            final String activeXml = ProjectFiles.readText(activeFile(section));
             final Revision active = manifest.withStatus(RevisionStatus.ACTIVE).orElse(null);
             final boolean readable = activeXml == null || fromXmlQuietly(section, activeXml) != null;
             final boolean intact = activeXml == null
                     ? active == null
-                    : active != null && active.sha256().equals(XmlFileIo.sha256(activeXml));
+                    : active != null && active.sha256().equals(StoredText.sha256(activeXml));
             return new SectionState(section.id(), section.mode(),
                     activeXml != null, Files.isRegularFile(pendingFile(section)), readable, intact,
                     active,
@@ -203,7 +206,7 @@ public final class ConfigStore {
     }
 
     public String toXml(Serializable value) {
-        return XmlFileIo.toXml(value);
+        return ProjectFiles.toText(value, ProjectFiles.Format.XML);
     }
 
     /** La valeur d'un XML pour cette section, ou {@code null} s'il ne se lit pas. */
@@ -239,9 +242,9 @@ public final class ConfigStore {
             final RevisionManifest manifest = loadManifest(section);
             manifest.transition(RevisionStatus.PENDING, RevisionStatus.DISCARDED);
             final Revision created = new Revision(manifest.nextRev(), System.currentTimeMillis(), actor,
-                    ApplyMode.RESTART, RevisionStatus.PENDING, XmlFileIo.sha256(prepared.xml()), comment);
-            XmlFileIo.write(historyFile(section, created.rev()), prepared.xml());
-            XmlFileIo.write(pendingFile(section), prepared.xml());
+                    ApplyMode.RESTART, RevisionStatus.PENDING, StoredText.sha256(prepared.xml()), comment);
+            ProjectFiles.writeText(historyFile(section, created.rev()), prepared.xml());
+            ProjectFiles.writeText(pendingFile(section), prepared.xml());
             manifest.add(created);
             prune(section, manifest);
             saveManifest(section, manifest);
@@ -264,9 +267,9 @@ public final class ConfigStore {
             final RevisionManifest manifest = loadManifest(section);
             manifest.transition(RevisionStatus.ACTIVE, RevisionStatus.ARCHIVED);
             final Revision created = new Revision(manifest.nextRev(), System.currentTimeMillis(), actor,
-                    mode, RevisionStatus.ACTIVE, XmlFileIo.sha256(prepared.xml()), comment);
-            XmlFileIo.write(historyFile(section, created.rev()), prepared.xml());
-            XmlFileIo.write(activeFile(section), prepared.xml());
+                    mode, RevisionStatus.ACTIVE, StoredText.sha256(prepared.xml()), comment);
+            ProjectFiles.writeText(historyFile(section, created.rev()), prepared.xml());
+            ProjectFiles.writeText(activeFile(section), prepared.xml());
             manifest.add(created);
             prune(section, manifest);
             saveManifest(section, manifest);
@@ -287,11 +290,11 @@ public final class ConfigStore {
         final List<T> promoted = new ArrayList<>(1);
 
         final PromotionResult result = locked(section, () -> {
-            final String xml = XmlFileIo.read(pendingFile(section));
+            final String xml = ProjectFiles.readText(pendingFile(section));
             if (xml == null) return PromotionResult.none(section.id());
 
             final RevisionManifest manifest = loadManifest(section);
-            final String sha = XmlFileIo.sha256(xml);
+            final String sha = StoredText.sha256(xml);
             final Optional<Revision> listed = manifest.withStatus(RevisionStatus.PENDING)
                     .filter(revision -> revision.sha256().equals(sha));
             if (listed.isEmpty()) manifest.transition(RevisionStatus.PENDING, RevisionStatus.DISCARDED);
@@ -311,7 +314,7 @@ public final class ConfigStore {
 
             manifest.transition(RevisionStatus.ACTIVE, RevisionStatus.ARCHIVED);
             manifest.replace(pendingRevision.withStatus(RevisionStatus.ACTIVE));
-            XmlFileIo.write(activeFile(section), xml);
+            ProjectFiles.writeText(activeFile(section), xml);
             Files.deleteIfExists(pendingFile(section));
             prune(section, manifest);
             saveManifest(section, manifest);
@@ -369,9 +372,9 @@ public final class ConfigStore {
             final List<Revision> created = new ArrayList<>(2);
             boolean changed = false;
 
-            final String activeXml = XmlFileIo.read(activeFile(section));
+            final String activeXml = ProjectFiles.readText(activeFile(section));
             final Optional<Revision> active = manifest.withStatus(RevisionStatus.ACTIVE);
-            if (activeXml != null && active.map(r -> !r.sha256().equals(XmlFileIo.sha256(activeXml))).orElse(true)) {
+            if (activeXml != null && active.map(r -> !r.sha256().equals(StoredText.sha256(activeXml))).orElse(true)) {
                 manifest.transition(RevisionStatus.ACTIVE, RevisionStatus.ARCHIVED);
                 created.add(adopt(section, manifest, activeXml, RevisionStatus.ACTIVE, ApplyMode.HOT));
                 changed = true;
@@ -380,9 +383,9 @@ public final class ConfigStore {
                 changed = true;
             }
 
-            final String pendingXml = XmlFileIo.read(pendingFile(section));
+            final String pendingXml = ProjectFiles.readText(pendingFile(section));
             final Optional<Revision> pending = manifest.withStatus(RevisionStatus.PENDING);
-            if (pendingXml != null && pending.map(r -> !r.sha256().equals(XmlFileIo.sha256(pendingXml))).orElse(true)) {
+            if (pendingXml != null && pending.map(r -> !r.sha256().equals(StoredText.sha256(pendingXml))).orElse(true)) {
                 manifest.transition(RevisionStatus.PENDING, RevisionStatus.DISCARDED);
                 created.add(adopt(section, manifest, pendingXml, RevisionStatus.PENDING, ApplyMode.RESTART));
                 changed = true;
@@ -425,7 +428,7 @@ public final class ConfigStore {
 
         final String xml;
         try {
-            xml = XmlFileIo.toXml(value);
+            xml = ProjectFiles.toText(value, ProjectFiles.Format.XML);
         } catch (RuntimeException e) {
             throw new ConfigStoreException("section " + section.id() + " : sérialisation impossible", e);
         }
@@ -435,10 +438,10 @@ public final class ConfigStore {
     }
 
     private Revision adopt(ConfigSection<?> section, RevisionManifest manifest, String xml,
-                           RevisionStatus status, ApplyMode mode) throws IOException {
+                           RevisionStatus status, ApplyMode mode) {
         final Revision created = new Revision(manifest.nextRev(), System.currentTimeMillis(), ACTOR_FILE,
-                mode, status, XmlFileIo.sha256(xml), "modification externe du fichier");
-        XmlFileIo.write(historyFile(section, created.rev()), xml);
+                mode, status, StoredText.sha256(xml), "modification externe du fichier");
+        ProjectFiles.writeText(historyFile(section, created.rev()), xml);
         manifest.add(created);
         return created;
     }
@@ -457,11 +460,11 @@ public final class ConfigStore {
 
     private RevisionManifest loadManifest(ConfigSection<?> section) throws IOException {
         final Path file = manifestFile(section);
-        final String xml = XmlFileIo.read(file);
+        final String xml = ProjectFiles.readText(file);
         RevisionManifest manifest = null;
         if (xml != null) {
             try {
-                manifest = XmlFileIo.fromXml(xml, RevisionManifest.class);
+                manifest = ProjectFiles.fromText(xml, ProjectFiles.Format.XML, RevisionManifest.class);
             } catch (RuntimeException e) {
                 LOG.log(System.Logger.Level.WARNING, "manifeste illisible : " + file + " — " + e.getMessage());
             }
@@ -475,8 +478,8 @@ public final class ConfigStore {
         return manifest != null ? manifest : new RevisionManifest(section.id(), highestHistoryRev(section));
     }
 
-    private void saveManifest(ConfigSection<?> section, RevisionManifest manifest) throws IOException {
-        XmlFileIo.write(manifestFile(section), XmlFileIo.toXml(manifest));
+    private void saveManifest(ConfigSection<?> section, RevisionManifest manifest) {
+        ProjectFiles.writeText(manifestFile(section), ProjectFiles.toText(manifest, ProjectFiles.Format.XML));
     }
 
     private int highestHistoryRev(ConfigSection<?> section) throws IOException {
@@ -492,7 +495,7 @@ public final class ConfigStore {
 
     private <T extends Serializable> T fromXmlQuietly(ConfigSection<T> section, String xml) {
         try {
-            return XmlFileIo.fromXml(xml, section.type());
+            return xml == null ? null : ProjectFiles.fromText(xml, ProjectFiles.Format.XML, section.type());
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "section " + section.id() + " illisible : " + e.getMessage());
             return null;
@@ -501,8 +504,8 @@ public final class ConfigStore {
 
     private String readRaw(Path file) {
         try {
-            return XmlFileIo.read(file);
-        } catch (IOException e) {
+            return ProjectFiles.readText(file);
+        } catch (UncheckedIOException e) {
             throw new ConfigStoreException("lecture impossible : " + file, e);
         }
     }
@@ -540,7 +543,7 @@ public final class ConfigStore {
         lock.lock();
         try {
             return action.run();
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             throw new ConfigStoreException("section " + section.id() + " : " + e.getMessage(), e);
         } finally {
             lock.unlock();

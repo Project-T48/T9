@@ -10,7 +10,7 @@
     - sur une panne : relance avec délai croissant, abandon après 5 pannes en 10 minutes.
   WinSW ne relance que le superviseur, s'il abandonne.
 
-  T9 range ses données sous sa propre racine (T9_DATA_DIR, par défaut %ProgramData%\T9).
+  T9 range ses données sous sa propre racine (T9_DATA_DIR, par défaut %ProgramData%\project-t48\T9).
 
   Répertoire %BASE% attendu :
     T9.jar             mvn package

@@ -8,6 +8,7 @@ import com.projectt48.T9.enums.CommonDir;
 import com.projectt48.T9.enums.VersionType;
 import com.projectt48.T9.enums.InternalString;
 import com.projectt48.T9.functions.WaitExecutorService;
+import com.projectt48.T9.projectfiles.ProjectFiles;
 import jakarta.validation.constraints.NotNull;
 
 import java.io.*;
@@ -18,7 +19,6 @@ import java.util.ResourceBundle;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import static com.projectt48.T9.functions.PathUtil.getPath;
 
 public class InternalJavaSqlCall {
 
@@ -26,7 +26,7 @@ public class InternalJavaSqlCall {
 
     public static ArrayList<I18nEntry> internaliseByModel(String name, Locale locale) {
         ArrayList<I18nEntry> menus = new ArrayList<>();
-        File f = new File(getPath(CommonDir.i8nDir, name + locale + ".json"));
+        File f = new File(ProjectFiles.project().getPath(CommonDir.i8nDir, name + locale + ".json"));
 
         if (!f.getParentFile().exists()) {
             f.getParentFile().mkdirs();
@@ -43,7 +43,7 @@ public class InternalJavaSqlCall {
     }
 
     public static ResourceBundle internaliseByProp(String nameOfProp, Locale locale) throws MalformedURLException {
-        File f = new File(getPath(CommonDir.i8nDir, null));
+        File f = new File(ProjectFiles.project().getPath(CommonDir.i8nDir, null));
         if (!f.exists()) {
             f.mkdirs();
         }
@@ -55,7 +55,7 @@ public class InternalJavaSqlCall {
     private static File saveListResource(@NotNull String nameFile) {
         try {
             String urls = InternalString.selectI18n.getValue() + nameFile + ".json";
-            File f = new File(getPath(CommonDir.i8nDir, nameFile + ".json"));
+            File f = new File(ProjectFiles.project().getPath(CommonDir.i8nDir, nameFile + ".json"));
 
             if (!f.getParentFile().exists()) {
                 f.getParentFile().mkdirs();
@@ -87,7 +87,7 @@ public class InternalJavaSqlCall {
     }
 
     public static void downloadResource(boolean reload, @NotNull String nameFile) {
-        File f = new File(getPath(CommonDir.i8nDir, nameFile + ".json"));
+        File f = new File(ProjectFiles.project().getPath(CommonDir.i8nDir, nameFile + ".json"));
         if (!f.getParentFile().exists() || !f.exists() || reload) {
             f = saveListResource(nameFile);
             if (f == null || !f.exists()) return;
@@ -110,7 +110,7 @@ public class InternalJavaSqlCall {
                         String pseudoName = item.getNameFile() + item.getExtension();
                         String urlsListRead = item.getUrlBase() + item.getUrlDir() + pseudoName;
 
-                        File fListRead = new File(getPath(CommonDir.resourceDir, item.getDirFile() + pseudoName));
+                        File fListRead = new File(ProjectFiles.project().getPath(CommonDir.resourceDir, item.getDirFile() + pseudoName));
                         if (!fListRead.getParentFile().exists()) {
                             fListRead.getParentFile().mkdirs();
                         }
@@ -148,7 +148,7 @@ public class InternalJavaSqlCall {
 
 
     public static void downloadI18N(boolean reload, @NotNull String nameFile) {
-        File f = new File(getPath(CommonDir.i8nDir, nameFile + ".json"));
+        File f = new File(ProjectFiles.project().getPath(CommonDir.i8nDir, nameFile + ".json"));
         if (!f.getParentFile().exists() || !f.exists() || reload) {
             f = saveListResource(nameFile);
             if (f == null || !f.exists()) return;
@@ -173,7 +173,7 @@ public class InternalJavaSqlCall {
                             String pseudoName = item.getNameFile() + i18nCode + item.getExtension();
                             String urlsListRead = item.getUrlBase() + item.getUrlDir() + pseudoName;
 
-                            File fListRead = new File(getPath(CommonDir.i8nDir, pseudoName));
+                            File fListRead = new File(ProjectFiles.project().getPath(CommonDir.i8nDir, pseudoName));
                             if (!fListRead.getParentFile().exists()) {
                                 fListRead.getParentFile().mkdirs();
                             }

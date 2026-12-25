@@ -3,8 +3,11 @@
  */
 package com.projectt48.T9.configstore;
 
+import com.projectt48.T9.projectfiles.ProjectFiles;
+
 import java.io.IOException;
 import java.io.Serializable;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -54,7 +57,7 @@ public final class SnapshotService {
     public String exportXml(String actor) {
         final Snapshot snapshot = capture(actor);
         audit(actor, "snapshot.export", snapshot.getSections().size() + " section(s)");
-        return XmlFileIo.toXml(snapshot);
+        return ProjectFiles.toText(snapshot, ProjectFiles.Format.XML);
     }
 
     /**
@@ -66,9 +69,9 @@ public final class SnapshotService {
         final String suffix = label == null ? "" : "-" + label.replaceAll("[^A-Za-z0-9_-]", "");
         final Path file = directory.resolve("snapshot-" + LocalDateTime.now().format(STAMP) + suffix + ".xml");
         try {
-            XmlFileIo.write(file, exportXml(actor));
+            ProjectFiles.writeText(file, exportXml(actor));
             return file;
-        } catch (IOException e) {
+        } catch (UncheckedIOException e) {
             throw new ConfigStoreException("instantané non écrit : " + file, e);
         }
     }
@@ -90,10 +93,10 @@ public final class SnapshotService {
         final Path normalized = directory.resolve(file.getFileName().toString()).normalize();
         if (!normalized.getParent().equals(directory)) throw new ConfigStoreException("instantané hors répertoire : " + file);
         try {
-            final String xml = XmlFileIo.read(normalized);
+            final String xml = ProjectFiles.readText(normalized);
             if (xml == null) throw new ConfigStoreException("instantané introuvable : " + file.getFileName());
             return xml;
-        } catch (IOException e) {
+        } catch (UncheckedIOException e) {
             throw new ConfigStoreException("instantané illisible : " + file.getFileName(), e);
         }
     }
@@ -101,7 +104,7 @@ public final class SnapshotService {
     public Snapshot parse(String xml) {
         final Snapshot snapshot;
         try {
-            snapshot = XmlFileIo.fromXml(xml, Snapshot.class);
+            snapshot = ProjectFiles.fromText(xml, ProjectFiles.Format.XML, Snapshot.class);
         } catch (RuntimeException e) {
             throw new ConfigStoreException("instantané illisible", e);
         }

@@ -10,29 +10,27 @@ import com.projectt48.T9.configstore.RestartCoordinator;
 import com.projectt48.T9.configstore.SnapshotService;
 import com.projectt48.T9.context.AccountContext;
 import com.projectt48.T9.db.DbParam;
+import com.projectt48.T9.projectfiles.ProjectFiles;
 import com.projectt48.T9.records.DdnsEngineSetting;
 import com.projectt48.T9.records.H2ConsoleSetting;
 import com.projectt48.T9.records.IpProviderSetting;
 import com.projectt48.T9.records.NetworkDetectorSetting;
 import com.projectt48.T9.enums.CommonDir;
 import com.projectt48.T9.enums.LogChannel;
-import com.projectt48.T9.functions.PathUtil;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.records.InternalSetting;
 import com.projectt48.logFacility.LogAPI;
 import jakarta.servlet.http.HttpSession;
 
 import java.nio.file.Path;
-import java.util.List;
 
 /**
  * Le socle de configuration de T9 : ses sections, son journal d'audit, ses instantanés, son
  * redémarrage supervisé.
  *
  * <h2>Disposition</h2>
- * Sous la racine de T9 ({@code T9_DATA_DIR}, {@code %ProgramData%\T9}) : {@code T9-configstore/<section>/},
- * {@code T9-audit/}, {@code T9-snapshots/}. Les noms préfixés datent du temps où T9 partageait la racine
- * de T10 ; ils sont gardés pour que la reprise des installations existantes reste un simple déplacement.
+ * Sous la racine de T9 ({@code T9_DATA_DIR}, {@code %ProgramData%\project-t48\T9}) : {@code T9-configstore/<section>/},
+ * {@code T9-audit/}, {@code T9-snapshots/}.
  *
  * <h2>Démarrage</h2>
  * {@link #boot()} doit précéder toute lecture de la configuration : {@code TomcatServer} lit son
@@ -104,19 +102,13 @@ public final class T9ConfigStore {
     }
 
     /**
-     * Reprend l'ancien réglage JSON, reconnaît les fichiers modifiés à la main, promeut ce qui
+     * Reconnaît les fichiers modifiés à la main, promeut ce qui
      * attendait. Une fois par processus.
      */
     public static synchronized BootReport boot() {
         if (booted) return store().lastBootReport();
         booted = true;
 
-        // avant toute lecture : les données de T9 quittent la racine de T10 pour la sienne
-        final List<String> moved = PathUtil.migrateFromT10Root();
-        if (!moved.isEmpty()) {
-            LogAPI.info(LogChannel.globalLog.getValue(), "données reprises de la racine de T10 : " + String.join(", ", moved));
-        }
-        InternalSettingService.migrateLegacyFormat();
         final BootReport report = BootPromoter.run(store());
         final String channel = LogChannel.globalLog.getValue();
         report.adopted().forEach(item -> LogAPI.warn(channel, "fichier de configuration modifié hors de T9, repris : " + item));
@@ -179,6 +171,6 @@ public final class T9ConfigStore {
     }
 
     private static Path directory(CommonDir directory) {
-        return Path.of(PathUtil.getPath(directory, null));
+        return ProjectFiles.project().folder(directory);
     }
 }

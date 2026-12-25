@@ -3,6 +3,8 @@
  */
 package com.projectt48.T9.configstore;
 
+import com.projectt48.T9.projectfiles.ProjectFiles;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,7 +56,7 @@ public final class AuditTrail {
         try {
             final AuditDay current = load(day);
             current.add(new AuditEntry(now, actor, action, target, details));
-            XmlFileIo.write(fileOf(day), XmlFileIo.toXml(current));
+            ProjectFiles.writeText(fileOf(day), ProjectFiles.toText(current, ProjectFiles.Format.XML));
             if (!day.equals(cachedDay)) prune(day);
             cachedDay = day;
             cached = current;
@@ -107,12 +109,12 @@ public final class AuditTrail {
         if (day.equals(cachedDay) && cached != null) return cached;
 
         final Path file = fileOf(day);
-        final String xml = XmlFileIo.read(file);
+        final String xml = ProjectFiles.readText(file);
         if (xml == null) return new AuditDay(day.toString());
 
         AuditDay parsed = null;
         try {
-            parsed = XmlFileIo.fromXml(xml, AuditDay.class);
+            parsed = ProjectFiles.fromText(xml, ProjectFiles.Format.XML, AuditDay.class);
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "journal d'audit illisible : " + file + " — " + e.getMessage());
         }
