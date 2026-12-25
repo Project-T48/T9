@@ -7,16 +7,16 @@ import com.projectt48.T9.service.NetworkChangeDetector;
 import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.IntegerFieldRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.TextFieldRow;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.ButtonRow;
+import com.projectt48.vaadinUi.components.form.row.IntegerFieldRow;
+import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -54,20 +54,20 @@ public final class T9NetworkPart extends Composite<VerticalLayout> {
 
         final NetworkChangeDetector instance = NetworkChangeDetector.getInstance();
         final Rules rules = new Rules();
-        final FormComposant form = new FormComposant();
-        form.add(rules.createTitle(context.translate("T9PanelNetwork")), state,
-                new HorizontalLayout(
-                        PanelDialogs.button(context.translate("T9PanelDetectorStart"), ButtonClass.buttonGreen, () -> detector("ddns.detector.start", instance::start)),
-                        PanelDialogs.button(context.translate("T9PanelDetectorStop"), ButtonClass.buttonRed, () -> detector("ddns.detector.stop", instance::stop)),
-                        PanelDialogs.button(context.translate("T9PanelDetectorRestart"), ButtonClass.buttonBlue, () -> detector("ddns.detector.restart", instance::restart))),
-                new IntegerFieldRow(context.translate("T9PanelPoll"), context.translate("T9PanelPollHelp"), poll, true),
-                new IntegerFieldRow(context.translate("T9PanelStabilization"), context.translate("T9PanelStabilizationHelp"), stabilization, true),
-                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveDetector()), true),
+        final FormComponent form = new FormComponent();
+        form.add(rules.createTitle(context.translate("T9PanelNetwork")), state);
+        form.createMultiColumnRow(
+                PanelDialogs.action(context.translate("T9PanelDetectorStart"), ButtonClass.buttonGreen, () -> detector("ddns.detector.start", instance::start)),
+                PanelDialogs.action(context.translate("T9PanelDetectorStop"), ButtonClass.buttonRed, () -> detector("ddns.detector.stop", instance::stop)),
+                PanelDialogs.action(context.translate("T9PanelDetectorRestart"), ButtonClass.buttonBlue, () -> detector("ddns.detector.restart", instance::restart)));
+        form.add(new IntegerFieldRow(context.translate("T9PanelPoll"), context.translate("T9PanelPollHelp"), poll).setLabelPosition(LabelPosition.ASIDE),
+                new IntegerFieldRow(context.translate("T9PanelStabilization"), context.translate("T9PanelStabilizationHelp"), stabilization).setLabelPosition(LabelPosition.ASIDE),
+                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveDetector())),
                 rules.createRuleGuideLine(),
                 rules.createTitle(context.translate("T9PanelIpProviders")),
-                new IntegerFieldRow(context.translate("T9PanelTimeout"), context.translate("T9PanelTimeoutHelp"), timeout, true),
-                new TextFieldRow(context.translate("T9PanelUserAgent"), context.translate("T9PanelUserAgentHelp"), userAgent, true),
-                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveProviders()), true));
+                new IntegerFieldRow(context.translate("T9PanelTimeout"), context.translate("T9PanelTimeoutHelp"), timeout).setLabelPosition(LabelPosition.ASIDE),
+                new TextFieldRow(context.translate("T9PanelUserAgent"), context.translate("T9PanelUserAgentHelp"), userAgent).setLabelPosition(LabelPosition.ASIDE),
+                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveProviders())));
         getContent().add(form);
         refresh();
     }

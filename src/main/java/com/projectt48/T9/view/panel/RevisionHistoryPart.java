@@ -7,11 +7,13 @@ import com.projectt48.T9.configstore.ApplyMode;
 import com.projectt48.T9.configstore.ConfigSection;
 import com.projectt48.T9.configstore.Revision;
 import com.projectt48.T9.configstore.RevisionStatus;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.SelectRow;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.SelectRow;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -45,11 +47,12 @@ public final class RevisionHistoryPart extends Composite<VerticalLayout> {
         grid.addDynamicColumn(context.translate("CsColStatus"), revision -> revision.status().name());
         grid.addDynamicColumn(context.translate("CsColComment"), Revision::comment);
         grid.addComponentColumn(context.translate("CsColActions"), this::actions);
+        grid.setEmptyState(EmptyState.builder(context.translate("CsHistoryEmpty")).compact(true).build());
 
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent(LabelPosition.ASIDE);
         form.add(new Rules().createTitle(context.translate("CsHistoryTitle")),
-                new SelectRow<>(context.translate("CsSection"), context.translate("CsSectionHelp"), section, true),
-                PanelDialogs.button(context.translate("CsAdopt"), ButtonClass.buttonGrey, this::adopt),
+                new SelectRow<>(context.translate("CsSection"), context.translate("CsSectionHelp"), section),
+                PanelDialogs.action(context.translate("CsAdopt"), ButtonClass.buttonGrey, this::adopt),
                 grid);
         getContent().add(form);
 
@@ -76,12 +79,12 @@ public final class RevisionHistoryPart extends Composite<VerticalLayout> {
     private HorizontalLayout actions(Revision revision) {
         final ConfigSection<?> current = section.getValue();
         final HorizontalLayout actions = new HorizontalLayout();
-        actions.add(PanelDialogs.button(context.translate("CsView"), ButtonClass.buttonBlue, () ->
+        actions.add(PanelDialogs.button(context.translate("CsView"), () ->
                 PanelDialogs.showText(context, current.id() + " r" + revision.rev(),
                         context.store().revisionXml(current, revision.rev()).orElse(""))));
 
         if (revision.status() != RevisionStatus.ACTIVE && revision.status() != RevisionStatus.PENDING) {
-            actions.add(PanelDialogs.button(context.translate("CsRollback"), ButtonClass.buttonRed, () ->
+            actions.add(PanelDialogs.button(context.translate("CsRollback"), () ->
                     PanelDialogs.confirm(context, context.translate("CsRollback"),
                             context.translate("CsRollbackConfirm") + " r" + revision.rev() + " (" + current.mode() + ")",
                             () -> rollback(current, revision))));

@@ -3,15 +3,16 @@
  */
 package com.projectt48.T9.context;
 
-import com.projectt48.T10.api.AccountModuleInitializer;
 import com.projectt48.T10.api.Events;
-import com.projectt48.T9.service.UserLifecycleService;
-
-import java.util.concurrent.atomic.AtomicBoolean;
+import com.projectt48.T10.api.RealmRegister;
 import com.projectt48.T10.records.AppConfig;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.realm.T9;
+import com.projectt48.T9.service.UserLifecycleService;
 import com.projectt48.logFacility.LogAPI;
+
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class AccountBootstrap {
 
@@ -22,17 +23,19 @@ public final class AccountBootstrap {
 
     private static final AtomicBoolean LOGIN_HOOK = new AtomicBoolean();
 
-    /** Faux après l'arrêt de l'application : l'écouteur enregistré auprès de T10 ne fait alors plus rien. */
+    /**
+     * Faux après l'arrêt de l'application : l'écouteur enregistré auprès de T10 ne fait alors plus rien.
+     */
     private static volatile boolean loginHookActive;
 
     private AccountBootstrap() {
     }
 
     public static void register() {
-        new AccountModuleInitializer()
+        new RealmRegister()
                 .appPref(new AppConfig(T9.class)
                         .withAppName(APP_NAME)
-                        .withDefaultRealm())
+                        .withDefaultRealm(new T9().getRealmId().toLowerCase(Locale.ROOT)))
                 .register();
 
         // une connexion au realm T9 inscrit l'utilisateur au service DDNS, ou prolonge son

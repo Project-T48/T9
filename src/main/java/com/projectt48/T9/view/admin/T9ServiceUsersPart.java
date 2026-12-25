@@ -5,10 +5,13 @@ import com.projectt48.T9.service.ServiceUserService;
 import com.projectt48.T9.service.UserLifecycleService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.feedback.StatusBadge;
+import com.projectt48.vaadinUi.components.feedback.Tone;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -30,16 +33,27 @@ public final class T9ServiceUsersPart extends Composite<VerticalLayout> {
         getContent().setPadding(false);
 
         grid.addDynamicColumn(context.translate("T9PanelColUser"), ServiceUser::idUser);
-        grid.addDynamicColumn(context.translate("CsColStatus"), row -> context.translate("T9PanelStatus_" + row.status().name()));
+        grid.addComponentColumn(context.translate("CsColStatus"), this::status);
         grid.addDynamicColumn(context.translate("T9PanelColExpire"), row -> row.expiresAt() == 0 ? "—" : PanelContext.formatTime(row.expiresAt()));
         grid.addComponentColumn(context.translate("CsColActions"), this::action);
+        grid.setEmptyState(EmptyState.builder(context.translate("T9PanelUsersEmpty")).compact(true).build());
 
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent();
         form.add(new Rules().createTitle(context.translate("T9PanelUsers")),
-                PanelDialogs.button(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh),
+                PanelDialogs.action(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh),
                 grid);
         getContent().add(form);
         refresh();
+    }
+
+    /** L'état du service pour cet utilisateur, en badge : le libellé traduit, la couleur qui le répète. */
+    private StatusBadge status(ServiceUser row) {
+        final Tone tone = switch (row.status()) {
+            case userEnabled -> Tone.SUCCESS;
+            case userDisabledManual -> Tone.NEUTRAL;
+            case userDisabledDelay -> Tone.WARNING;
+        };
+        return new StatusBadge(context.translate("T9PanelStatus_" + row.status().name()), tone);
     }
 
     private void refresh() {
@@ -48,17 +62,17 @@ public final class T9ServiceUsersPart extends Composite<VerticalLayout> {
 
     private Button action(ServiceUser row) {
         return switch (row.status()) {
-            case userEnabled -> PanelDialogs.button(context.translate("T9PanelUserDisable"), ButtonClass.buttonRed, () ->
+            case userEnabled -> PanelDialogs.button(context.translate("T9PanelUserDisable"), () ->
                     PanelDialogs.confirm(context, context.translate("T9PanelUserDisable"), row.idUser(), () -> {
                         UserLifecycleService.toggleUserServiceLive(row.idUser());
                         done("ddns.user.disable", row);
                     }));
-            case userDisabledManual -> PanelDialogs.button(context.translate("T9PanelUserEnable"), ButtonClass.buttonGreen, () ->
+            case userDisabledManual -> PanelDialogs.button(context.translate("T9PanelUserEnable"), () ->
                     context.attempt(() -> {
                         UserLifecycleService.toggleUserServiceLive(row.idUser());
                         done("ddns.user.enable", row);
                     }));
-            case userDisabledDelay -> PanelDialogs.button(context.translate("T9PanelUserEnable"), ButtonClass.buttonGreen, () ->
+            case userDisabledDelay -> PanelDialogs.button(context.translate("T9PanelUserEnable"), () ->
                     context.attempt(() -> {
                         UserLifecycleService.reactivate(row.idUser());
                         done("ddns.user.reactivate", row);

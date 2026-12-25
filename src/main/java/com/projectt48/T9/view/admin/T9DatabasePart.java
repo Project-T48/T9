@@ -8,18 +8,19 @@ import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.service.UpdateService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.IntegerFieldRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ToggleButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.ButtonRow;
+import com.projectt48.vaadinUi.components.form.row.IntegerFieldRow;
+import com.projectt48.vaadinUi.components.form.row.ToggleButtonRow;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 
@@ -65,26 +66,27 @@ public final class T9DatabasePart extends Composite<VerticalLayout> {
 
         backups.addDynamicColumn(context.translate("CsColFile"), path -> path.getFileName().toString());
         backups.addComponentColumn(context.translate("CsColActions"), path -> PanelDialogs.button(context.translate("CsRestore"),
-                ButtonClass.buttonRed, () -> PanelDialogs.confirm(context, context.translate("CsRestore"),
+                () -> PanelDialogs.confirm(context, context.translate("CsRestore"),
                         context.translate("T9PanelRestoreConfirm") + " " + path.getFileName(), () -> restore(path))));
+        backups.setEmptyState(EmptyState.builder(context.translate("T9PanelBackupsEmpty")).compact(true).build());
 
         final Rules rules = new Rules();
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent();
         form.add(rules.createTitle(context.translate("T9PanelH2Console")), console,
                 rules.createRuleLabelLeft(context.translate("T9PanelJdbcUrl") + " : " + DbParam.jdbcUrl() + " — " + DbParam.user()),
-                PanelDialogs.button(context.translate("T9PanelH2Credentials"), ButtonClass.buttonGrey, () ->
+                PanelDialogs.action(context.translate("T9PanelH2Credentials"), ButtonClass.buttonGrey, () ->
                         PanelDialogs.confirmTyped(context, context.translate("T9PanelH2Credentials"),
-                                context.translate("T9PanelH2CredentialsConfirm"), "SHOW", this::showCredentials)),
-                new HorizontalLayout(
-                        PanelDialogs.button(context.translate("T9PanelH2Start"), ButtonClass.buttonGreen, () -> consoleGesture("h2.console.start", DbParam::startH2Console)),
-                        PanelDialogs.button(context.translate("T9PanelH2Stop"), ButtonClass.buttonRed, () -> consoleGesture("h2.console.stop", DbParam::stopH2Console))),
-                new IntegerFieldRow(context.translate("T9PanelH2Port"), context.translate("T9PanelH2PortHelp"), port, true),
-                new ToggleButtonRow(context.translate("T9PanelH2AllowOthers"), context.translate("T9PanelH2AllowOthersHelp"), allowOthers, true),
-                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveConsole()), true),
+                                context.translate("T9PanelH2CredentialsConfirm"), "SHOW", this::showCredentials)));
+        form.createMultiColumnRow(
+                PanelDialogs.action(context.translate("T9PanelH2Start"), ButtonClass.buttonGreen, () -> consoleGesture("h2.console.start", DbParam::startH2Console)),
+                PanelDialogs.action(context.translate("T9PanelH2Stop"), ButtonClass.buttonRed, () -> consoleGesture("h2.console.stop", DbParam::stopH2Console)));
+        form.add(new IntegerFieldRow(context.translate("T9PanelH2Port"), context.translate("T9PanelH2PortHelp"), port).setLabelPosition(LabelPosition.ASIDE),
+                new ToggleButtonRow(context.translate("T9PanelH2AllowOthers"), context.translate("T9PanelH2AllowOthersHelp"), allowOthers).setLabelPosition(LabelPosition.ASIDE),
+                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveConsole())),
                 rules.createRuleGuideLine(),
                 rules.createTitle(context.translate("T9PanelBackups")),
                 rules.createRuleLabelLeft(context.translate("T9PanelBackupHelp") + " — " + directory()),
-                PanelDialogs.button(context.translate("T9PanelBackupNow"), ButtonClass.buttonGreen, () -> context.attempt(() -> {
+                PanelDialogs.action(context.translate("T9PanelBackupNow"), ButtonClass.buttonGreen, () -> context.attempt(() -> {
                     final Path file = backup(null);
                     PanelDialogs.notify(context.translate("T9PanelBackupDone") + " " + file.getFileName(), true);
                     refresh();

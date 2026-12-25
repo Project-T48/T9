@@ -1,7 +1,8 @@
 package com.projectt48.T9.view.part;
 
+import com.projectt48.T10.vaadin.api.VaadinMenu;
 import com.projectt48.vaadinUi.records.NavMenuItem;
-import com.projectt48.vaadinUi.vaadinComposant.navigation.Navigation;
+import com.projectt48.vaadinUi.components.navigation.Navigation;
 
 import java.util.List;
 
@@ -42,7 +43,7 @@ public final class NavigationMenu {
     public static Navigation create() {
 
         Navigation navigation = new Navigation(ITEMS);
-        navigation.setEndComponent(com.projectt48.T10.api.AccountMenu.create());
+        navigation.setEndComponent(VaadinMenu.create());
         return navigation;
     }
 

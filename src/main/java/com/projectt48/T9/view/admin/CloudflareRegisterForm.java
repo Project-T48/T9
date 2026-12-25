@@ -2,10 +2,10 @@ package com.projectt48.T9.view.admin;
 
 import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.model.CloudflareConf;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.PasswordFieldRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.TextFieldRow;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.row.ButtonRow;
+import com.projectt48.vaadinUi.components.form.row.PasswordFieldRow;
+import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Consumer;
 
-import static com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass.buttonBlue;
+import static com.projectt48.vaadinUi.components.form.ButtonClass.buttonBlue;
 
 /**
  * Les identifiants d'une zone Cloudflare. En création, la zone et le jeton sont saisis ; en
@@ -72,10 +72,10 @@ public final class CloudflareRegisterForm extends Composite<VerticalLayout> {
             if (submitListener != null) submitListener.accept(model);
         });
 
-        final FormComposant form = new FormComposant();
-        form.add(new TextFieldRow(I18n.translate(I18n.Bundle.general, "formZoneId"), I18n.translate(I18n.Bundle.general, "formZoneIdHelp"), zoneIdField, false),
-                new PasswordFieldRow(I18n.translate(I18n.Bundle.general, "formZoneToken"), I18n.translate(I18n.Bundle.general, "formZoneTokenHelp"), tokenAuthField, false),
-                new ButtonRow(buttonBlue, submitButton, false));
+        final FormComponent form = new FormComponent();
+        form.add(new TextFieldRow(I18n.translate(I18n.Bundle.general, "formZoneId"), I18n.translate(I18n.Bundle.general, "formZoneIdHelp"), zoneIdField),
+                new PasswordFieldRow(I18n.translate(I18n.Bundle.general, "formZoneToken"), I18n.translate(I18n.Bundle.general, "formZoneTokenHelp"), tokenAuthField),
+                new ButtonRow(buttonBlue, submitButton));
         getContent().add(form);
     }
 

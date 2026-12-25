@@ -49,6 +49,12 @@ public class SettingService {
         return config;
     }
 
+    /** Des réglages ont-ils déjà été enregistrés pour ce compte — par lui ou par un administrateur ? */
+    public static boolean hasStoredSettings(String idUser) {
+        if (idUser == null || idUser.isEmpty()) return false;
+        return !getRepository(idUser).loadAllVariables().isEmpty();
+    }
+
     public static Setting getConfigurationSetting(@Nullable String idUser) {
         Setting config = loadDnsConfiguration(idUser);
         if (config == null) config = new Setting();

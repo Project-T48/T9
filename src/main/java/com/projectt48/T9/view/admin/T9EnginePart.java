@@ -6,16 +6,17 @@ import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.service.UpdateService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.IntegerFieldRow;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.ButtonRow;
+import com.projectt48.vaadinUi.components.form.row.IntegerFieldRow;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 
@@ -48,6 +49,7 @@ public final class T9EnginePart extends Composite<VerticalLayout> {
         grid.addDynamicColumn(context.translate("T9PanelColUser"), Clock::idUser);
         grid.addDynamicColumn(context.translate("T9PanelColRemaining"), clock -> duration(clock.remaining()));
         grid.addDynamicColumn(context.translate("T9PanelColCycle"), clock -> duration(clock.cycle()));
+        grid.setEmptyState(EmptyState.builder(context.translate("T9PanelEngineEmpty")).compact(true).build());
 
         final DdnsEngineSetting setting = context.store().active(T9ConfigStore.DDNS_ENGINE);
         preparing.setMin(1);
@@ -58,19 +60,19 @@ public final class T9EnginePart extends Composite<VerticalLayout> {
         freeze.setValue(setting.freezeSeconds());
 
         final Rules rules = new Rules();
-        final FormComposant form = new FormComposant();
-        form.add(rules.createTitle(context.translate("T9PanelEngineTitle")), status,
-                new HorizontalLayout(
-                        PanelDialogs.button(context.translate("T9PanelEngineStart"), ButtonClass.buttonGreen, this::start),
-                        PanelDialogs.button(context.translate("T9PanelEngineStop"), ButtonClass.buttonRed, () ->
-                                PanelDialogs.confirm(context, context.translate("T9PanelEngineStop"), context.translate("T9PanelEngineStopConfirm"), this::stop)),
-                        PanelDialogs.button(context.translate("T9PanelEngineForce"), ButtonClass.buttonBlue, this::force),
-                        PanelDialogs.button(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh)),
-                grid,
+        final FormComponent form = new FormComponent();
+        form.add(rules.createTitle(context.translate("T9PanelEngineTitle")), status);
+        form.createMultiColumnRow(
+                PanelDialogs.action(context.translate("T9PanelEngineStart"), ButtonClass.buttonGreen, this::start),
+                PanelDialogs.action(context.translate("T9PanelEngineStop"), ButtonClass.buttonRed, () ->
+                        PanelDialogs.confirm(context, context.translate("T9PanelEngineStop"), context.translate("T9PanelEngineStopConfirm"), this::stop)),
+                PanelDialogs.action(context.translate("T9PanelEngineForce"), ButtonClass.buttonBlue, this::force),
+                PanelDialogs.action(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh));
+        form.add(grid,
                 rules.createRuleGuideLine(),
-                new IntegerFieldRow(context.translate("T9PanelPreparing"), context.translate("T9PanelPreparingHelp"), preparing, true),
-                new IntegerFieldRow(context.translate("T9PanelFreeze"), context.translate("T9PanelFreezeHelp"), freeze, true),
-                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> save()), true));
+                new IntegerFieldRow(context.translate("T9PanelPreparing"), context.translate("T9PanelPreparingHelp"), preparing).setLabelPosition(LabelPosition.ASIDE),
+                new IntegerFieldRow(context.translate("T9PanelFreeze"), context.translate("T9PanelFreezeHelp"), freeze).setLabelPosition(LabelPosition.ASIDE),
+                new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> save())));
         getContent().add(form);
         refresh();
     }

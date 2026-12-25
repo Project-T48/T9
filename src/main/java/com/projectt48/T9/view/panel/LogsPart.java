@@ -5,13 +5,17 @@ package com.projectt48.T9.view.panel;
 
 import com.projectt48.logFacility.LogAPI;
 import com.projectt48.logFacility.model.LogPayload;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.SelectRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.TextFieldRow;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.feedback.StatusBadge;
+import com.projectt48.vaadinUi.components.feedback.Tone;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.ButtonRow;
+import com.projectt48.vaadinUi.components.form.row.SelectRow;
+import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -48,17 +52,19 @@ public final class LogsPart extends Composite<VerticalLayout> {
         level.setValue(Level.WARNING.getName());
 
         grid.addDynamicColumn(context.translate("CsColDate"), LogPayload::timestamp);
-        grid.addDynamicColumn(context.translate("CsColLevel"), LogPayload::level);
+        grid.addComponentColumn(context.translate("CsColLevel"),
+                payload -> new StatusBadge(payload.level() == null ? "—" : payload.level(), toneOf(payload.level())));
         grid.addDynamicColumn(context.translate("CsColClass"), LogPayload::className);
         grid.addDynamicColumn(context.translate("CsColMessage"), LogPayload::message);
+        grid.setEmptyState(EmptyState.builder(context.translate("CsLogsEmpty")).compact(true).build());
 
         final Button refresh = new Button(context.translate("CsRefresh"), event -> refresh());
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent(LabelPosition.ASIDE);
         form.add(new Rules().createTitle(context.translate("CsLogsTitle")),
-                new SelectRow<>(context.translate("CsLogsChannel"), context.translate("CsLogsChannelHelp"), channel, true),
-                new SelectRow<>(context.translate("CsLogsLevel"), context.translate("CsLogsLevelHelp"), level, true),
-                new TextFieldRow(context.translate("CsLogsKeyword"), context.translate("CsLogsKeywordHelp"), keyword, true),
-                new ButtonRow(ButtonClass.buttonBlue, refresh, true),
+                new SelectRow<>(context.translate("CsLogsChannel"), context.translate("CsLogsChannelHelp"), channel),
+                new SelectRow<>(context.translate("CsLogsLevel"), context.translate("CsLogsLevelHelp"), level),
+                new TextFieldRow(context.translate("CsLogsKeyword"), context.translate("CsLogsKeywordHelp"), keyword),
+                new ButtonRow(ButtonClass.buttonBlue, refresh),
                 grid);
         getContent().add(form);
         refresh();
@@ -77,5 +83,16 @@ public final class LogsPart extends Composite<VerticalLayout> {
             Collections.reverse(logs);
             grid.setItems(logs.size() > MAX_ENTRIES ? logs.subList(0, MAX_ENTRIES) : logs);
         });
+    }
+
+    /** Le niveau lu d'un coup d'œil : la couleur répète le mot, elle ne le remplace pas. */
+    private static Tone toneOf(String level) {
+        if (level == null) return Tone.NEUTRAL;
+        return switch (level) {
+            case "SEVERE" -> Tone.ERROR;
+            case "WARNING" -> Tone.WARNING;
+            case "INFO" -> Tone.INFO;
+            default -> Tone.NEUTRAL;
+        };
     }
 }

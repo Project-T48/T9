@@ -13,10 +13,13 @@ import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.service.UpdateService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.tags.Tags;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.feedback.StatusBadge;
+import com.projectt48.vaadinUi.components.feedback.Tone;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.tags.Tags;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Composite;
@@ -65,9 +68,10 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         grid.addComponentColumn(context.translate("registerTypeIp"), this::ipSupportSelect);
         grid.addDynamicColumn(context.translate("registerSubDomainName"), DnsEntry::getSubDomainName);
         grid.addComponentColumn(context.translate("registerType"), entry -> recordTags(entry.getRecordTypeList()));
-        grid.addDynamicColumn(context.translate("registerState"), entry -> entry.getInternalData().getSyncState().name());
+        grid.addComponentColumn(context.translate("registerState"), entry -> syncBadge(entry.getInternalData().getSyncState()));
         grid.addDynamicColumn(context.translate("registerLastRefresh"), entry -> time(entry.getInternalData().getLastModified()));
         grid.addComponentColumn(context.translate("CsColActions"), this::removeButton);
+        grid.setEmptyState(EmptyState.builder(context.translate("T9PanelDnsEmpty")).compact(true).build());
         grid.enableFullWidthRow(this::details);
         grid.setItems(entries);
         getContent().add(grid);
@@ -113,7 +117,23 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
                 PanelDialogs.notify(context.translate("otherSnackbarMAJreussite"), true);
             });
         });
-        return FormComposant.buildColumn(null, select);
+        return FormComponent.buildColumn(null, select);
+    }
+
+    /**
+     * L'état de synchronisation d'une entrée, en badge : le nom de l'état, la couleur qui le répète —
+     * accepté par le registrar, en cours, à reprendre.
+     */
+    private static StatusBadge syncBadge(SyncState state) {
+        if (state == null) return new StatusBadge("—", Tone.NEUTRAL);
+        final Tone tone = switch (state) {
+            case SYNCED -> Tone.SUCCESS;
+            case ERROR, DESYNC -> Tone.ERROR;
+            case STOPPED -> Tone.WARNING;
+            case PENDING, PREPARING, RUNNING -> Tone.INFO;
+            case IDLE, SKIPPED -> Tone.NEUTRAL;
+        };
+        return new StatusBadge(state.name(), tone);
     }
 
     /**
@@ -122,7 +142,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
      * suffit.
      */
     private Component removeButton(DnsEntry entry) {
-        return PanelDialogs.button(context.translate("T9PanelDnsRemove"), ButtonClass.buttonRed, () ->
+        return PanelDialogs.button(context.translate("T9PanelDnsRemove"), () ->
                 PanelDialogs.confirm(context, context.translate("T9PanelDnsRemove"),
                         context.translate("T9PanelDnsRemoveConfirm") + " " + entry.getSubDomainName(), () -> {
                             try {
@@ -215,7 +235,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
                 .findFirst()
                 .ifPresent(own -> {
                     own.setInternalData(item.getInternalData());
-                    grid.refreshLine(own);
+                    grid.update(own);
                 })));
     }
 

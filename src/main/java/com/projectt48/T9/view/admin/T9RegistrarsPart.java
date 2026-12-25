@@ -9,12 +9,15 @@ import com.projectt48.T9.service.RegisterNormalisedService;
 import com.projectt48.T9.service.RegisterService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.SelectRow;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.popup.Popup;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.SelectRow;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.popup.Popup;
+import com.projectt48.vaadinUi.components.rules.Rules;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -50,20 +53,21 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
         grid.addDynamicColumn(context.translate("T9PanelColZone"), ConfRow::zone);
         grid.addDynamicColumn(context.translate("T9PanelColDnsCount"), row -> String.valueOf(row.dnsCount()));
         grid.addComponentColumn(context.translate("CsColActions"), this::actions);
+        grid.setEmptyState(EmptyState.builder(context.translate("T9PanelRegistrarsEmpty")).compact(true).build());
 
         user.addValueChangeListener(event -> refresh());
 
-        final HorizontalLayout additions = new HorizontalLayout();
+        final List<Component> additions = new ArrayList<>();
         for (RegisterNormalised registrar : RegisterNormalised.values()) {
-            additions.add(PanelDialogs.button(context.translate("T9PanelAddConfiguration") + " " + registrar.getValue().getName(),
+            additions.add(PanelDialogs.action(context.translate("T9PanelAddConfiguration") + " " + registrar.getValue().getName(),
                     ButtonClass.buttonGreen, () -> add(registrar)));
         }
 
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent();
         form.add(new Rules().createTitle(context.translate("T9PanelRegistrars")),
-                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user, true),
-                additions,
-                grid);
+                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user).setLabelPosition(LabelPosition.ASIDE));
+        form.createMultiColumnRow(additions.toArray(Component[]::new));
+        form.add(grid);
         getContent().add(form);
 
         final List<String> users = T9UserSelect.users(context);
@@ -97,12 +101,12 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
 
     private HorizontalLayout actions(ConfRow row) {
         final HorizontalLayout actions = new HorizontalLayout(
-                PanelDialogs.button(context.translate("T9PanelShowDns"), ButtonClass.buttonBlue, () -> context.attempt(() ->
+                PanelDialogs.button(context.translate("T9PanelShowDns"), () -> context.attempt(() ->
                         PanelDialogs.open(context, row.domain(), new T9DnsGrid(context, user.getValue(), row.idConf())))));
         if (row.registrar() == RegisterNormalised.CloudFlare) {
-            actions.add(PanelDialogs.button(context.translate("T9PanelEditConfiguration"), ButtonClass.buttonGrey, () -> edit(row)));
+            actions.add(PanelDialogs.button(context.translate("T9PanelEditConfiguration"), () -> edit(row)));
         }
-        actions.add(PanelDialogs.button(context.translate("T9PanelDeleteConfiguration"), ButtonClass.buttonRed, () ->
+        actions.add(PanelDialogs.button(context.translate("T9PanelDeleteConfiguration"), () ->
                 PanelDialogs.confirmTyped(context, context.translate("formDeleteTitle") + " " + row.domain(),
                         row.registrar().getValue().getName() + " — " + row.idConf(), DELETE_WORD, () -> delete(row))));
         return actions;

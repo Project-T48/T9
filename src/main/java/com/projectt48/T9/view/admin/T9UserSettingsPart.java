@@ -9,11 +9,12 @@ import com.projectt48.T9.service.ServiceUtil;
 import com.projectt48.T9.service.SettingService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.CheckboxRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.SelectRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.TextFieldRow;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.CheckboxRow;
+import com.projectt48.vaadinUi.components.form.row.SelectRow;
+import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.AbstractField;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.UI;
@@ -48,9 +49,9 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
 
         user.addValueChangeListener(event -> render());
 
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent(LabelPosition.ASIDE);
         form.add(new Rules().createTitle(context.translate("T9PanelUserSettings")),
-                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user, true),
+                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user),
                 body);
         getContent().add(form);
 
@@ -65,7 +66,7 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         final String idUser = user.getValue();
         final Setting setting = SettingService.getConfigurationSetting(idUser);
         final Rules rules = new Rules();
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent(LabelPosition.ASIDE);
 
         // --- adresse IP publique
         final TextField ipV4 = readOnly(context.translate("settingSearchIPv4"));
@@ -78,9 +79,12 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         bind(idUser, "ipV6", providerV6, setting.getIpV6(), Setting::setIpV6);
 
         form.add(rules.createBoldSpan(context.translate("settingTitlePartIp")));
-        form.createMultiColumnRow(true, new TextFieldRow(ipV4, true), new TextFieldRow(ipV6, true));
-        form.add(new SelectRow<>(context.translate("settingShemaSearchIPv4"), context.translate("settingShemaSearchIPv4Help"), providerV4, true),
-                new SelectRow<>(context.translate("settingShemaSearchIPv6"), context.translate("settingShemaSearchIPv6Help"), providerV6, true));
+        // Les deux adresses côte à côte, sans libellé de ligne : en TOP, elles occupent leur colonne
+        // au lieu d'être poussées dans celle des champs.
+        form.createMultiColumnRow(new TextFieldRow(ipV4).setLabelPosition(LabelPosition.TOP),
+                new TextFieldRow(ipV6).setLabelPosition(LabelPosition.TOP));
+        form.add(new SelectRow<>(context.translate("settingShemaSearchIPv4"), context.translate("settingShemaSearchIPv4Help"), providerV4),
+                new SelectRow<>(context.translate("settingShemaSearchIPv6"), context.translate("settingShemaSearchIPv6Help"), providerV6));
 
         // --- mises à jour
         final Checkbox firstRun = new Checkbox();
@@ -92,8 +96,8 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         });
 
         form.add(rules.createRuleGuideLine(), rules.createBoldSpan(context.translate("settingTitlePartService")),
-                new CheckboxRow(context.translate("settingFirstUpdateNoDelay"), context.translate("settingFirstUpdateNoDelayHelp"), firstRun, true),
-                new SelectRow<>(context.translate("settingUpdateDelay"), context.translate("settingUpdateDelayHelp"), frequency, true));
+                new CheckboxRow(context.translate("settingFirstUpdateNoDelay"), context.translate("settingFirstUpdateNoDelayHelp"), firstRun),
+                new SelectRow<>(context.translate("settingUpdateDelay"), context.translate("settingUpdateDelayHelp"), frequency));
 
         // --- registrars
         final Checkbox permitCreate = new Checkbox();
@@ -102,8 +106,8 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         bind(idUser, "ipTypeVerify", ipType, setting.getIpTypeVerify(), Setting::setIpTypeVerify);
 
         form.add(rules.createRuleGuideLine(), rules.createBoldSpan(context.translate("settingTitlePartRegister")),
-                new CheckboxRow(context.translate("settingCreateEntry"), context.translate("settingCreateEntryHelp"), permitCreate, true),
-                new SelectRow<>(context.translate("settingDefaultIpUpdate"), context.translate("settingDefaultIpUpdateHelp"), ipType, true));
+                new CheckboxRow(context.translate("settingCreateEntry"), context.translate("settingCreateEntryHelp"), permitCreate),
+                new SelectRow<>(context.translate("settingDefaultIpUpdate"), context.translate("settingDefaultIpUpdateHelp"), ipType));
 
         body.add(form);
     }

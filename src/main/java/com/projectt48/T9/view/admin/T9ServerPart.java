@@ -6,12 +6,15 @@ import com.projectt48.T9.service.InternalSettingService;
 import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.IntegerFieldRow;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ToggleButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.Callout;
+import com.projectt48.vaadinUi.components.feedback.Tone;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.ButtonRow;
+import com.projectt48.vaadinUi.components.form.row.IntegerFieldRow;
+import com.projectt48.vaadinUi.components.form.row.ToggleButtonRow;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.checkbox.Checkbox;
@@ -19,7 +22,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 
 import com.projectt48.T9.service.ServiceInstaller;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -53,18 +55,17 @@ public final class T9ServerPart extends Composite<VerticalLayout> {
         runAtStartup.setValue(shown.runServiceInStartupApp());
 
         final Rules rules = new Rules();
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent();
         form.add(rules.createTitle(context.translate("T9PanelServer")),
                 rules.createRuleLabelLeft(context.translate("T9PanelActivePort") + " : " + active.portServer()));
         pending.ifPresent(value -> form.add(rules.createRuleLabelGuidelineGrey(
                 context.translate("CsBannerPending") + " server — " + context.translate("T9PanelPort") + " " + value.portServer())));
 
         final Button save = new Button(context.translate("T9PanelSave"), event -> save());
-        form.createMultiColumnRow(false,
-                new IntegerFieldRow(context.translate("T9PanelPort"), context.translate("T9PanelPortHelp"), port, true),
-                new ToggleButtonRow(context.translate("T9PanelCreateService"), context.translate("T9PanelCreateServiceHelp"), createService, true),
-                new ToggleButtonRow(context.translate("T9PanelRunAtStartup"), context.translate("T9PanelRunAtStartupHelp"), runAtStartup, true),
-                new ButtonRow(ButtonClass.buttonGreen, save, true));
+        form.add(new IntegerFieldRow(context.translate("T9PanelPort"), context.translate("T9PanelPortHelp"), port).setLabelPosition(LabelPosition.ASIDE),
+                new ToggleButtonRow(context.translate("T9PanelCreateService"), context.translate("T9PanelCreateServiceHelp"), createService).setLabelPosition(LabelPosition.ASIDE),
+                new ToggleButtonRow(context.translate("T9PanelRunAtStartup"), context.translate("T9PanelRunAtStartupHelp"), runAtStartup).setLabelPosition(LabelPosition.ASIDE),
+                new ButtonRow(ButtonClass.buttonGreen, save));
         serviceSection(form);
         getContent().add(form);
     }
@@ -73,37 +74,37 @@ public final class T9ServerPart extends Composite<VerticalLayout> {
      * Le service système — WinSW ou systemd —, géré ici seulement si le réglage actif
      * {@code createService} l'autorise.
      */
-    private void serviceSection(FormComposant form) {
+    private void serviceSection(FormComponent form) {
         final Rules rules = new Rules();
         form.add(rules.createRuleGuideLine(), rules.createBoldSpan(context.translate("T9PanelSystemService")));
         if (!ServiceInstaller.allowed()) {
-            form.add(rules.createRuleLabelGuidelineGrey(context.translate("T9PanelSystemServiceDisabled")));
+            form.add(Callout.builder(Tone.INFO, context.translate("T9PanelSystemServiceDisabled")).build());
             return;
         }
         form.add(rules.createRuleLabelLeft(context.translate("T9PanelSystemServiceDirectory") + " : " + ServiceInstaller.directory()
                 + (ServiceInstaller.windows() ? " — " + ServiceInstaller.WINSW_EXE : "")));
-        form.add(new HorizontalLayout(
-                PanelDialogs.button(context.translate("T9PanelServiceStatus"), ButtonClass.buttonGrey, () -> context.attempt(() ->
+        form.createMultiColumnRow(
+                PanelDialogs.action(context.translate("T9PanelServiceStatus"), ButtonClass.buttonGrey, () -> context.attempt(() ->
                         showResult("T9PanelServiceStatus", ServiceInstaller.status()))),
-                PanelDialogs.button(context.translate("T9PanelServiceGenerate"), ButtonClass.buttonBlue, () -> context.attempt(() -> {
+                PanelDialogs.action(context.translate("T9PanelServiceGenerate"), ButtonClass.buttonBlue, () -> context.attempt(() -> {
                     final Path file = ServiceInstaller.generate();
                     context.audit("service.generate", "system", file.toString());
                     PanelDialogs.showText(context, file.getFileName().toString(), readQuietly(file));
                 })),
-                PanelDialogs.button(context.translate("T9PanelServiceInstall"), ButtonClass.buttonGreen, () ->
+                PanelDialogs.action(context.translate("T9PanelServiceInstall"), ButtonClass.buttonGreen, () ->
                         PanelDialogs.confirmTyped(context, context.translate("T9PanelServiceInstall"),
                                 context.translate("T9PanelServiceInstallConfirm"), "INSTALL", () -> {
                                     final ServiceInstaller.CommandResult result = ServiceInstaller.install();
                                     context.audit("service.install", "system", "code " + result.exitCode());
                                     showResult("T9PanelServiceInstall", result);
                                 })),
-                PanelDialogs.button(context.translate("T9PanelServiceUninstall"), ButtonClass.buttonRed, () ->
+                PanelDialogs.action(context.translate("T9PanelServiceUninstall"), ButtonClass.buttonRed, () ->
                         PanelDialogs.confirmTyped(context, context.translate("T9PanelServiceUninstall"),
                                 context.translate("T9PanelServiceUninstallConfirm"), "UNINSTALL", () -> {
                                     final ServiceInstaller.CommandResult result = ServiceInstaller.uninstall();
                                     context.audit("service.uninstall", "system", "code " + result.exitCode());
                                     showResult("T9PanelServiceUninstall", result);
-                                }))));
+                                })));
     }
 
     private void showResult(String key, ServiceInstaller.CommandResult result) {

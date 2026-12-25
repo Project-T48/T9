@@ -6,8 +6,8 @@ package com.projectt48.T9.view.panel;
 import com.projectt48.T9.configstore.BootReport;
 import com.projectt48.T9.configstore.ConfigStore;
 import com.projectt48.T9.configstore.SectionState;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.Callout;
+import com.projectt48.vaadinUi.components.feedback.Tone;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.html.Div;
 
@@ -16,22 +16,26 @@ import java.util.List;
 /**
  * Le bandeau des centres : ce qui n'a pas été appliqué au démarrage, ce qui attend, ce qui a été
  * modifié hors de l'application, et si un redémarrage est possible.
+ * <p>
+ * Un {@code Callout} par état, qui reste affiché tant que l'état dure : une erreur pour ce qui a
+ * été refusé ou abîmé, un avertissement pour ce qui attend — le redémarrage, quand il peut être
+ * demandé d'ici, est le geste de ce bandeau —, une information pour le reste.
  */
 public final class ConfigBanner extends Composite<Div> {
 
     public ConfigBanner(PanelContext context) {
-        final Rules rules = new Rules();
+        final Div banners = getContent();
         final ConfigStore store = context.store();
         boolean alert = false;
 
         final BootReport report = store.lastBootReport();
         if (report != null) {
             for (String failed : report.failed()) {
-                rules.add(rules.createRuleLabelGuidelineRed(context.translate("CsBannerBootFailed") + " " + failed));
+                banners.add(callout(Tone.ERROR, context.translate("CsBannerBootFailed") + " " + failed));
                 alert = true;
             }
             for (String error : report.errors()) {
-                rules.add(rules.createRuleLabelGuidelineRed(context.translate("CsBannerBootFailed") + " " + error));
+                banners.add(callout(Tone.ERROR, context.translate("CsBannerBootFailed") + " " + error));
                 alert = true;
             }
         }
@@ -39,30 +43,34 @@ public final class ConfigBanner extends Composite<Div> {
         final List<SectionState> states = store.sections().stream().map(store::state).toList();
         for (SectionState state : states) {
             if (!state.readable() || !state.intact()) {
-                rules.add(rules.createRuleLabelGuidelineRed(context.translate("CsBannerUnhealthy") + " " + state.id()));
+                banners.add(callout(Tone.ERROR, context.translate("CsBannerUnhealthy") + " " + state.id()));
                 alert = true;
             }
         }
 
         final long pending = states.stream().filter(SectionState::hasPending).count();
+        final boolean restartRequested = context.restart().requestedAt().isPresent();
         if (pending > 0) {
-            rules.add(rules.createRuleLabelGuidelineGrey(context.translate("CsBannerPending") + " " + pending));
+            final Callout.Builder waiting = Callout.builder(Tone.WARNING, context.translate("CsBannerPending") + " " + pending);
+            if (!restartRequested && context.restart().isSupervised()) {
+                waiting.action(PanelDialogs.button(context.translate("CsRestartNow"), context::confirmRestart));
+            }
+            banners.add(waiting.build());
         }
 
-        context.restart().requestedAt().ifPresent(at -> rules.add(rules.createRuleLabelGuidelineGrey(
+        context.restart().requestedAt().ifPresent(at -> banners.add(callout(Tone.INFO,
                 context.translate("CsBannerRestartRequested") + " " + PanelContext.formatTime(at.toEpochMilli()))));
 
-        if (pending > 0 && context.restart().requestedAt().isEmpty()) {
-            if (context.restart().isSupervised()) {
-                rules.add(PanelDialogs.button(context.translate("CsRestartNow"), ButtonClass.buttonRed, context::confirmRestart));
-            } else {
-                rules.add(rules.createRuleLabelGuidelineGrey(context.translate("CsBannerNotSupervised")));
-            }
+        if (pending > 0 && !restartRequested && !context.restart().isSupervised()) {
+            banners.add(callout(Tone.INFO, context.translate("CsBannerNotSupervised")));
         }
 
         if (!alert && pending == 0) {
-            rules.add(rules.createRuleLabelGuidelineGrey(context.translate("CsBannerAllClear")));
+            banners.add(callout(Tone.SUCCESS, context.translate("CsBannerAllClear")));
         }
-        getContent().add(rules);
+    }
+
+    private static Callout callout(Tone tone, String message) {
+        return Callout.builder(tone, message).build();
     }
 }

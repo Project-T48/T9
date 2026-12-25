@@ -2,20 +2,20 @@ package com.projectt48.T9.view.part;
 
 import com.projectt48.T10.api.Roles;
 import com.projectt48.T10.enums.Role;
-import com.projectt48.T10.functions.VaadinSessionBridge;
+import com.projectt48.T10.vaadin.api.VaadinSessionBridge;
 import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.enums.Length;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.functions.IdUtil;
 import com.projectt48.logFacility.LogAPI;
+import com.projectt48.vaadinUi.components.cardcontainer.CardContainer;
+import com.projectt48.vaadinUi.components.errorpanel.ErrorPanel;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.row.ButtonRow;
+import com.projectt48.vaadinUi.components.maincontent.MainContent;
+import com.projectt48.vaadinUi.components.playcircleanimation.PlayCircleAnimation;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.projectt48.vaadinUi.utils.T48Theme;
-import com.projectt48.vaadinUi.vaadinComposant.cardcontainer.CardContainer;
-import com.projectt48.vaadinUi.vaadinComposant.errorpanel.ErrorPanel;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.ButtonRow;
-import com.projectt48.vaadinUi.vaadinComposant.maincontent.MainContent;
-import com.projectt48.vaadinUi.vaadinComposant.playcircleanimation.PlayCircleAnimation;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
@@ -48,47 +48,6 @@ public class InfrastructureErrorPanel {
     private static final String CHANNEL = LogChannel.globalLog.getValue();
     private static final int DETAIL_FRAMES = 8;
 
-    @AnonymousAllowed
-    public static class Error400 extends Composite<VerticalLayout> implements HasErrorParameter<NotFoundException> {
-
-        @Override
-        public int setErrorParameter(BeforeEnterEvent event, ErrorParameter<NotFoundException> parameter) {
-            final String description = t("errorNotFoundText") + " /" + event.getLocation().getPath();
-            final boolean darkTheme = darkTheme();
-
-            new PlayCircleAnimation(
-                    this,
-                    PlayCircleAnimation.getAnimationStyleByTheme(darkTheme),
-                    () -> buildErrorContent(getContent(), "404", t("errorNotFoundTitle"), description, null, darkTheme)
-            );
-
-            return HttpServletResponse.SC_NOT_FOUND;
-        }
-    }
-
-    @AnonymousAllowed
-    public static class Error500 extends Composite<VerticalLayout> implements HasErrorParameter<Exception> {
-
-        @Override
-        public int setErrorParameter(BeforeEnterEvent event, ErrorParameter<Exception> parameter) {
-            final String reference = IdUtil.generate(Length.idShort);
-            final Throwable throwable = parameter.getException();
-            LogAPI.error(CHANNEL, "erreur " + reference + " sur /" + event.getLocation().getPath(), throwable);
-
-            final String description = t("errorInternalText") + " " + t("errorReference") + " " + reference;
-            final String details = isDeveloper() ? describe(throwable) : null;
-            final boolean darkTheme = darkTheme();
-
-            new PlayCircleAnimation(
-                    this,
-                    PlayCircleAnimation.getAnimationStyleByTheme(darkTheme),
-                    () -> buildErrorContent(getContent(), "500", t("errorInternalTitle"), description, details, darkTheme)
-            );
-
-            return HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
-        }
-    }
-
     private static String describe(Throwable throwable) {
         if (throwable == null) return "—";
         final StringBuilder text = new StringBuilder(throwable.getClass().getName()).append(" : ").append(throwable.getMessage());
@@ -101,7 +60,7 @@ public class InfrastructureErrorPanel {
 
     private static boolean isDeveloper() {
         try {
-            return Roles.hasRoleOnAnyAuthenticatedRealm(VaadinSession.getCurrent(), Role.DEV);
+            return Roles.hasRoleOnAnyAuthenticatedRealm(VaadinSessionBridge.toHttpSession(VaadinSession.getCurrent()), Role.DEV);
         } catch (RuntimeException unavailable) {
             return false;
         }
@@ -146,10 +105,51 @@ public class InfrastructureErrorPanel {
         cardDetails.add(ruleCenter.createBoldSpan(release.getValue()));
 
         final Button homeButton = new Button(t("errorBackHome"), event -> UI.getCurrent().navigate(""));
-        cardDetails.add(new ButtonRow(ButtonClass.buttonRed, homeButton, false));
+        cardDetails.add(new ButtonRow(ButtonClass.buttonRed, homeButton));
 
         ruleCenter.createRuleCenter(cardDetails);
         cardContainer.add(ruleCenter);
         mainLayout.add(new MainContent(cardContainer));
+    }
+
+    @AnonymousAllowed
+    public static class Error400 extends Composite<VerticalLayout> implements HasErrorParameter<NotFoundException> {
+
+        @Override
+        public int setErrorParameter(BeforeEnterEvent event, ErrorParameter<NotFoundException> parameter) {
+            final String description = t("errorNotFoundText") + " /" + event.getLocation().getPath();
+            final boolean darkTheme = darkTheme();
+
+            new PlayCircleAnimation(
+                    this,
+                    PlayCircleAnimation.getAnimationStyleByTheme(darkTheme),
+                    () -> buildErrorContent(getContent(), "404", t("errorNotFoundTitle"), description, null, darkTheme)
+            );
+
+            return HttpServletResponse.SC_NOT_FOUND;
+        }
+    }
+
+    @AnonymousAllowed
+    public static class Error500 extends Composite<VerticalLayout> implements HasErrorParameter<Exception> {
+
+        @Override
+        public int setErrorParameter(BeforeEnterEvent event, ErrorParameter<Exception> parameter) {
+            final String reference = IdUtil.generate(Length.idShort);
+            final Throwable throwable = parameter.getException();
+            LogAPI.error(CHANNEL, "erreur " + reference + " sur /" + event.getLocation().getPath(), throwable);
+
+            final String description = t("errorInternalText") + " " + t("errorReference") + " " + reference;
+            final String details = isDeveloper() ? describe(throwable) : null;
+            final boolean darkTheme = darkTheme();
+
+            new PlayCircleAnimation(
+                    this,
+                    PlayCircleAnimation.getAnimationStyleByTheme(darkTheme),
+                    () -> buildErrorContent(getContent(), "500", t("errorInternalTitle"), description, details, darkTheme)
+            );
+
+            return HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+        }
     }
 }

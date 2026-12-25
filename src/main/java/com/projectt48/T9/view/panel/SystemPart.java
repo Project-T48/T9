@@ -3,17 +3,20 @@
  */
 package com.projectt48.T9.view.panel;
 
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.Callout;
+import com.projectt48.vaadinUi.components.feedback.Tone;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.rules.Rules;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Composite;
-import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Le processus : machine virtuelle, mémoire, fils, répertoires du socle, supervision — et les gestes
@@ -25,7 +28,7 @@ public final class SystemPart extends Composite<VerticalLayout> {
 
     private final PanelContext context;
     private final Rules rules = new Rules();
-    private final FormComposant form = new FormComposant();
+    private final FormComponent form = new FormComponent();
 
     public SystemPart(PanelContext context) {
         this.context = context;
@@ -45,8 +48,10 @@ public final class SystemPart extends Composite<VerticalLayout> {
         line("CsSystemSnapshotRoot", context.snapshots().directory());
         line("CsSystemSupervised", context.translate(context.restart().isSupervised() ? "CsYes" : "CsNo"));
 
-        final HorizontalLayout actions = new HorizontalLayout();
-        context.redeployAction().ifPresent(redeploy -> actions.add(PanelDialogs.button(context.translate("CsRedeploy"),
+        form.add(rules.createRuleGuideLine());
+        // Les gestes sur le processus, côte à côte ; sans supervision, le redémarrage ne se fait pas d'ici.
+        final List<Component> actions = new ArrayList<>();
+        context.redeployAction().ifPresent(redeploy -> actions.add(PanelDialogs.action(context.translate("CsRedeploy"),
                 ButtonClass.buttonBlue, () -> PanelDialogs.confirm(context, context.translate("CsRedeploy"),
                         context.translate("CsRedeployConfirm"), () -> {
                             redeploy.run();
@@ -54,11 +59,14 @@ public final class SystemPart extends Composite<VerticalLayout> {
                             PanelDialogs.notify(context.translate("CsRedeployed"), true);
                         }))));
         if (context.restart().isSupervised()) {
-            actions.add(PanelDialogs.button(context.translate("CsRestart"), ButtonClass.buttonRed, context::confirmRestart));
-        } else {
-            actions.add(new Span(context.translate("CsBannerNotSupervised")));
+            actions.add(PanelDialogs.action(context.translate("CsRestart"), ButtonClass.buttonRed, context::confirmRestart));
         }
-        form.add(rules.createRuleGuideLine(), actions);
+        if (!actions.isEmpty()) {
+            form.createMultiColumnRow(actions.toArray(Component[]::new));
+        }
+        if (!context.restart().isSupervised()) {
+            form.add(Callout.builder(Tone.INFO, context.translate("CsBannerNotSupervised")).build());
+        }
         getContent().add(form);
     }
 

@@ -6,7 +6,7 @@
 
     <groupId>com.projectt48</groupId>
     <artifactId>T9</artifactId>
-    <version>1.0</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
     <name>T9</name>
 
@@ -24,9 +24,9 @@
 
         <projectt48.logfacility.version>1.2.2</projectt48.logfacility.version>
         <projectt48.modelunify.version>3.0.0</projectt48.modelunify.version>
-        <projectt48.t10.version>1.0.0</projectt48.t10.version>
-        <globalEncrypt-vector.version>1.5.0</globalEncrypt-vector.version>
-        <projectt48.vaadinUi.version>2.5.0</projectt48.vaadinUi.version>
+        <projectt48.t10.version>0.0.160</projectt48.t10.version>
+        <globalEncrypt-vector.version>1.8.0</globalEncrypt-vector.version>
+        <projectt48.vaadinUi.version>3.3.0</projectt48.vaadinUi.version>
 
         <tomcat.version>11.0.25</tomcat.version>
         <slf4j.version>2.0.18</slf4j.version>
@@ -91,9 +91,13 @@
             <artifactId>T10</artifactId>
             <version>${projectt48.t10.version}</version>
         </dependency>
+        <!-- Les pages de T10 en Vaadin : même version que T10, toujours -->
+        <dependency>
+            <groupId>com.projectt48</groupId>
+            <artifactId>T10-vaadin</artifactId>
+            <version>${projectt48.t10.version}</version>
+        </dependency>
 
-        <!-- T10 déclare globalEncrypt-vector et modelUnify en `provided` : c'est à l'application
-             hôte de les fournir à l'exécution. globalEncrypt-core arrive avec vector. -->
         <dependency>
             <groupId>com.projectt48</groupId>
             <artifactId>globalEncrypt-vector</artifactId>

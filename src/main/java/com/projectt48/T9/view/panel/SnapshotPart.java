@@ -5,11 +5,12 @@ package com.projectt48.T9.view.panel;
 
 import com.projectt48.T9.configstore.ApplyMode;
 import com.projectt48.T9.configstore.SectionDiff;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.TextAreaRow;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.row.TextAreaRow;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -37,21 +38,22 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
 
         saved.addDynamicColumn(context.translate("CsColFile"), path -> path.getFileName().toString());
         saved.addComponentColumn(context.translate("CsColActions"), this::actions);
+        saved.setEmptyState(EmptyState.builder(context.translate("CsSnapshotEmpty")).compact(true).build());
 
         imported.setWidthFull();
         imported.setMinHeight("10em");
 
         final Rules rules = new Rules();
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent();
         form.add(rules.createTitle(context.translate("CsSnapshotTitle")),
-                PanelDialogs.button(context.translate("CsSnapshotExport"), ButtonClass.buttonGreen, this::export),
+                PanelDialogs.action(context.translate("CsSnapshotExport"), ButtonClass.buttonGreen, this::export),
                 rules.createRuleLabelLeft(context.translate("CsSnapshotSaved") + " — " + context.snapshots().directory()),
                 saved,
                 rules.createRuleGuideLine(),
-                new TextAreaRow(context.translate("CsSnapshotImport"), context.translate("CsSnapshotImportHelp"), imported, false),
-                new HorizontalLayout(
-                        PanelDialogs.button(context.translate("CsPreview"), ButtonClass.buttonBlue, () -> preview(imported.getValue())),
-                        PanelDialogs.button(context.translate("CsRestore"), ButtonClass.buttonRed, () -> restore(imported.getValue()))));
+                new TextAreaRow(context.translate("CsSnapshotImport"), context.translate("CsSnapshotImportHelp"), imported));
+        form.createMultiColumnRow(
+                PanelDialogs.action(context.translate("CsPreview"), ButtonClass.buttonBlue, () -> preview(imported.getValue())),
+                PanelDialogs.action(context.translate("CsRestore"), ButtonClass.buttonRed, () -> restore(imported.getValue())));
         getContent().add(form);
         refresh();
     }
@@ -70,11 +72,11 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
 
     private HorizontalLayout actions(Path file) {
         return new HorizontalLayout(
-                PanelDialogs.button(context.translate("CsView"), ButtonClass.buttonGrey, () -> context.attempt(() ->
+                PanelDialogs.button(context.translate("CsView"), () -> context.attempt(() ->
                         PanelDialogs.showText(context, file.getFileName().toString(), context.snapshots().read(file)))),
-                PanelDialogs.button(context.translate("CsPreview"), ButtonClass.buttonBlue, () -> context.attempt(() ->
+                PanelDialogs.button(context.translate("CsPreview"), () -> context.attempt(() ->
                         preview(context.snapshots().read(file)))),
-                PanelDialogs.button(context.translate("CsRestore"), ButtonClass.buttonRed, () -> context.attempt(() ->
+                PanelDialogs.button(context.translate("CsRestore"), () -> context.attempt(() ->
                         restore(context.snapshots().read(file)))));
     }
 
@@ -87,7 +89,7 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
             grid.addDynamicColumn(context.translate("CsColMode"), diff -> diff.mode() == null ? "—" : diff.mode().name());
             grid.addDynamicColumn(context.translate("CsColError"), SectionDiff::error);
             grid.addComponentColumn(context.translate("CsColActions"), diff -> PanelDialogs.button(context.translate("CsView"),
-                    ButtonClass.buttonGrey, () -> PanelDialogs.showCompare(context, diff.id(),
+                    () -> PanelDialogs.showCompare(context, diff.id(),
                             context.translate("CsCurrent"), diff.currentXml(), context.translate("CsIncoming"), diff.incomingXml())));
             grid.setItems(diffs);
             PanelDialogs.open(context, context.translate("CsPreview"), grid);

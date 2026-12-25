@@ -5,12 +5,13 @@ package com.projectt48.T9.view.panel;
 
 import com.projectt48.T9.configstore.AuditEntry;
 import com.projectt48.T9.configstore.AuditTrail;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.SelectRow;
-import com.projectt48.vaadinUi.vaadinComposant.gridtable.GridTable;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.SelectRow;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
-import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 
@@ -26,14 +27,14 @@ public final class AuditLogPart extends Composite<VerticalLayout> {
 
     public AuditLogPart(PanelContext context) {
         getContent().setPadding(false);
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent(LabelPosition.ASIDE);
         form.add(new Rules().createTitle(context.translate("CsAuditTitle")));
         getContent().add(form);
 
         final AuditTrail audit = context.store().audit();
         final List<LocalDate> days = audit == null ? List.of() : audit.days();
         if (days.isEmpty()) {
-            form.add(new Span(context.translate("CsAuditEmpty")));
+            form.add(EmptyState.builder(context.translate("CsAuditEmpty")).compact(true).build());
             return;
         }
 
@@ -53,7 +54,7 @@ public final class AuditLogPart extends Composite<VerticalLayout> {
             grid.setItems(entries);
         });
 
-        form.add(new SelectRow<>(context.translate("CsAuditDay"), context.translate("CsAuditDayHelp"), day, true), grid);
+        form.add(new SelectRow<>(context.translate("CsAuditDay"), context.translate("CsAuditDayHelp"), day), grid);
         day.setValue(days.getFirst());
     }
 }

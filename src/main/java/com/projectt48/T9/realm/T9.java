@@ -1,10 +1,14 @@
 package com.projectt48.T9.realm;
 
 import com.projectt48.T10.interfaces.FullRealmDefinition;
+import com.projectt48.T10.records.RegistrationStep;
+import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.view.part.NavigationMenu;
+import com.projectt48.T9.view.registration.T9SettingsStep;
 import com.vaadin.flow.component.Component;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class T9 implements FullRealmDefinition {
@@ -17,8 +21,13 @@ public class T9 implements FullRealmDefinition {
         return set;
     }
 
+    /**
+     * Les réglages DDNS de chaque compte — voir {@link T9SettingsStep}, qui laisse passer sans rien
+     * demander un compte qui a déjà les siens.
+     */
     @Override
-    public Component createHeader() {
-        return NavigationMenu.create();
+    public List<RegistrationStep> registrationSteps() {
+        return List.of(RegistrationStep.required(T9SettingsStep.class)
+                .titled(I18n.Bundle.general.getNameFile(), "T9SettingsStepTitle"));
     }
 }

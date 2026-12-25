@@ -5,8 +5,8 @@ import com.projectt48.T9.context.AccountBootstrap;
 import com.projectt48.T9.records.InternalSetting;
 import com.projectt48.T9.service.InternalSettingService;
 import com.projectt48.T9.view.panel.PanelContext;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 
@@ -20,7 +20,7 @@ public final class T9DashboardPart extends Composite<VerticalLayout> {
 
     private final PanelContext context;
     private final Rules rules = new Rules();
-    private final FormComposant form = new FormComposant();
+    private final FormComponent form = new FormComponent();
 
     public T9DashboardPart(PanelContext context) {
         this.context = context;

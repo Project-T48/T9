@@ -3,13 +3,13 @@ package com.projectt48.T9.view.admin;
 import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.FormComposant;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.SelectRow;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.FormComponent;
+import com.projectt48.vaadinUi.components.form.LabelPosition;
+import com.projectt48.vaadinUi.components.form.row.SelectRow;
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 
@@ -44,18 +44,18 @@ public final class T9DnsEntriesPart extends Composite<VerticalLayout> {
         domain.setItemLabelGenerator(this::domainLabel);
         domain.addValueChangeListener(event -> refresh());
 
-        final FormComposant form = new FormComposant();
+        final FormComponent form = new FormComponent();
         form.add(new Rules().createTitle(context.translate("T9PanelDns")),
-                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user, true),
-                new SelectRow<>(context.translate("T9PanelDomain"), context.translate("T9PanelDomainHelp"), domain, true),
-                new HorizontalLayout(
-                        PanelDialogs.button(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh),
-                        PanelDialogs.button(context.translate("T9PanelEngineForce"), ButtonClass.buttonBlue, () -> context.attempt(() -> {
-                            getInstanceUpdateService().forceImmediateUpdate();
-                            context.audit("ddns.force", "engine", "console");
-                            PanelDialogs.notify(context.translate("T9PanelEngineForced"), true);
-                        }))),
-                gridHolder);
+                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user).setLabelPosition(LabelPosition.ASIDE),
+                new SelectRow<>(context.translate("T9PanelDomain"), context.translate("T9PanelDomainHelp"), domain).setLabelPosition(LabelPosition.ASIDE));
+        form.createMultiColumnRow(
+                PanelDialogs.action(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh),
+                PanelDialogs.action(context.translate("T9PanelEngineForce"), ButtonClass.buttonBlue, () -> context.attempt(() -> {
+                    getInstanceUpdateService().forceImmediateUpdate();
+                    context.audit("ddns.force", "engine", "console");
+                    PanelDialogs.notify(context.translate("T9PanelEngineForced"), true);
+                })));
+        form.add(gridHolder);
         getContent().add(form);
 
         final List<String> users = T9UserSelect.users(context);

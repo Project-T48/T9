@@ -3,16 +3,17 @@
  */
 package com.projectt48.T9.view.panel;
 
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.popup.Popup;
-import com.projectt48.vaadinUi.vaadinComposant.snackbar.SnackBar;
+import com.projectt48.vaadinUi.components.form.ButtonClass;
+import com.projectt48.vaadinUi.components.form.row.ButtonRow;
+import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
+import com.projectt48.vaadinUi.components.popup.Popup;
+import com.projectt48.vaadinUi.components.snackbar.SnackBar;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.row.TextFieldRow;
 
 import java.util.UUID;
 
@@ -31,11 +32,11 @@ public final class PanelDialogs {
         popup.setTitle(title);
         popup.add(new Span(message));
 
-        final Button confirm = button(context.translate("CsConfirm"), ButtonClass.buttonRed, () -> {
+        final Button confirm = button(context.translate("CsConfirm"), () -> {
             popup.close();
             context.attempt(onConfirm);
         });
-        final Button cancel = button(context.translate("CsCancel"), ButtonClass.buttonGrey, popup::close);
+        final Button cancel = button(context.translate("CsCancel"), popup::close);
         popup.addFooter(confirm, cancel);
         popup.open();
     }
@@ -49,9 +50,9 @@ public final class PanelDialogs {
         popup.setTitle(title);
         final TextField typed = new TextField();
         typed.setWidthFull();
-        popup.add(new Span(message), new TextFieldRow(context.translate("CsTypeToConfirm") + " " + expected, null, typed, false));
+        popup.add(new Span(message), new TextFieldRow(context.translate("CsTypeToConfirm") + " " + expected, null, typed));
 
-        final Button confirm = button(context.translate("CsConfirm"), ButtonClass.buttonRed, () -> {
+        final Button confirm = button(context.translate("CsConfirm"), () -> {
             if (!expected.equals(typed.getValue())) {
                 notify(context.translate("CsTypeToConfirm") + " " + expected, false);
                 return;
@@ -59,7 +60,7 @@ public final class PanelDialogs {
             popup.close();
             context.attempt(onConfirm);
         });
-        popup.addFooter(confirm, button(context.translate("CsCancel"), ButtonClass.buttonGrey, popup::close));
+        popup.addFooter(confirm, button(context.translate("CsCancel"), popup::close));
         popup.open();
     }
 
@@ -76,7 +77,7 @@ public final class PanelDialogs {
         final Popup popup = new Popup(false, "panel-" + UUID.randomUUID());
         popup.setTitle(title);
         popup.add(content);
-        popup.addFooter(button(context.translate("CsClose"), ButtonClass.buttonGrey, popup::close));
+        popup.addFooter(button(context.translate("CsClose"), popup::close));
         popup.open();
         return popup;
     }
@@ -97,10 +98,20 @@ public final class PanelDialogs {
         return area;
     }
 
-    public static Button button(String text, ButtonClass style, Runnable action) {
-        final Button button = new Button(text, event -> action.run());
-        button.addClassName(style.name());
-        return button;
+    /**
+     * Un geste posé dans un formulaire ou un bandeau : sa ligne d'action vaadinUi, qui lui donne son
+     * style. Le style d'un bouton ne se pose pas à la main : c'est la ligne qui l'applique.
+     */
+    public static ButtonRow action(String text, ButtonClass style, Runnable action) {
+        return new ButtonRow(style, button(text, action));
+    }
+
+    /**
+     * Un bouton nu, là où une ligne d'action n'a pas sa place — cellule de tableau, pied de fenêtre,
+     * barre de navigation —, comme les écrans de T10 le font.
+     */
+    public static Button button(String text, Runnable action) {
+        return new Button(text, event -> action.run());
     }
 
     public static void notify(String message, boolean success) {

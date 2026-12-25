@@ -6,13 +6,14 @@ package com.projectt48.T9.view.panel;
 import com.projectt48.T10.api.Realms;
 import com.projectt48.T10.api.Roles;
 import com.projectt48.T10.enums.Role;
-import com.projectt48.T10.functions.ViewHeaderFooter;
 import com.projectt48.T10.records.AppConfig;
-import com.projectt48.vaadinUi.vaadinComposant.cardcontainer.CardContainer;
-import com.projectt48.vaadinUi.vaadinComposant.formcomposant.ButtonClass;
-import com.projectt48.vaadinUi.vaadinComposant.maincontent.MainContent;
-import com.projectt48.vaadinUi.vaadinComposant.rules.Rules;
-import com.projectt48.vaadinUi.vaadinComposant.tablayout.TabLayout;
+import com.projectt48.T10.vaadin.api.VaadinSessionBridge;
+import com.projectt48.T10.vaadin.functions.ViewHeaderFooter;
+import com.projectt48.vaadinUi.components.cardcontainer.CardContainer;
+import com.projectt48.vaadinUi.components.maincontent.MainContent;
+import com.projectt48.vaadinUi.components.rules.Rules;
+import com.projectt48.vaadinUi.components.tablayout.Tab;
+import com.projectt48.vaadinUi.components.tablayout.TabLayout;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.UI;
@@ -79,10 +80,9 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
         rules.createRuleCenter(navigation(session));
         rules.createRuleGuideLine();
 
-        final TabLayout tabs = new TabLayout(TabLayout.Orientation.VERTICAL, false);
-        for (PanelPage page : pages()) {
-            tabs.addTab(context.translate(page.titleKey()), null, () -> build(page));
-        }
+        final TabLayout<PanelPage> tabs = new TabLayout<>(TabLayout.Orientation.VERTICAL, false,
+                page -> Tab.lazy(context.translate(page.titleKey()), null, () -> build(page)));
+        tabs.add(pages());
         rules.createRuleCenter(tabs);
 
         final Optional<AppConfig> config = Realms.getRealmConfig(realmId());
@@ -100,13 +100,13 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
         final HorizontalLayout row = new HorizontalLayout();
         counterpartView().ifPresent(target -> {
             final Role other = panelRole() == Role.DEV ? Role.ADMIN : Role.DEV;
-            if (Roles.hasRoleOnAnyAuthenticatedRealm(session, other)) {
-                row.add(PanelDialogs.button(context.translate(counterpartLabelKey()), ButtonClass.buttonBlue,
+            if (Roles.hasRoleOnAnyAuthenticatedRealm(VaadinSessionBridge.toHttpSession(session), other)) {
+                row.add(PanelDialogs.button(context.translate(counterpartLabelKey()),
                         () -> UI.getCurrent().navigate(target)));
             }
         });
         final String accountsCenter = panelRole() == Role.DEV ? "devCenter" : "adminCenter";
-        row.add(PanelDialogs.button(context.translate("CsOpenAccountsCenter"), ButtonClass.buttonGrey,
+        row.add(PanelDialogs.button(context.translate("CsOpenAccountsCenter"),
                 () -> UI.getCurrent().navigate(accountsCenter)));
         return row;
     }
