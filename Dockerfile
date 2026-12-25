@@ -8,7 +8,7 @@ LABEL Date="2024-03-17"
 SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';"]
 
 ENV JAVA_HOME C:\\jdk
-ENV javaVersion https://download.oracle.com/java/21/latest/jdk-21_windows-x64_bin.zip
+ENV javaVersion https://download.oracle.com/java/27/latest/jdk-27_windows-x64_bin.zip
 # part wildFly
 ENV WILDFLY_VERSION=31.0.1.Final
 ENV WILDFLY_SHA1=fa12bffce558c29a80372b6d91e830189260ea5d

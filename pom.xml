@@ -6,7 +6,7 @@
 
     <groupId>com.projectt48</groupId>
     <artifactId>T9</artifactId>
-    <version>1.2.0</version>
+    <version>1.2.1</version>
     <packaging>jar</packaging>
     <name>T9</name>
 
@@ -15,43 +15,44 @@
 
         <!-- une seule version, lue par le plugin de compilation : les propriétés disaient 21, le plugin
              22. 22 au minimum, pour les variables anonymes « _ » -->
-        <maven.compiler.release>22</maven.compiler.release>
+        <maven.compiler.release>27</maven.compiler.release>
 
         <release.url>https://maven.project-t48.com/repository/projectt48-release</release.url>
         <snapshot.url>https://maven.project-t48.com/repository/projectt48-snapshot</snapshot.url>
 
-        <vaadin.version>25.2.6</vaadin.version>
+        <vaadin.version>25.4.1</vaadin.version>
 
-        <projectt48.logfacility.version>1.2.2</projectt48.logfacility.version>
-        <projectt48.modelunify.version>3.0.0</projectt48.modelunify.version>
-        <projectt48.t10.version>0.0.160</projectt48.t10.version>
-        <globalEncrypt-vector.version>1.8.0</globalEncrypt-vector.version>
-        <projectt48.vaadinUi.version>3.3.0</projectt48.vaadinUi.version>
+        <projectt48.logfacility.version>1.2.6</projectt48.logfacility.version>
+        <projectt48.globalModel.version>1.0.0</projectt48.globalModel.version>
+        <projectt48.t10.version>0.0.186</projectt48.t10.version>
+        <globalEncrypt-vector.version>1.12.1</globalEncrypt-vector.version>
+        <projectt48.vaadinUi.version>3.3.3</projectt48.vaadinUi.version>
 
-        <tomcat.version>11.0.25</tomcat.version>
-        <slf4j.version>2.0.18</slf4j.version>
+        <tomcat.version>11.0.30</tomcat.version>
+        <slf4j.version>2.0.20</slf4j.version>
 
         <jakarta.servlet.version>6.1.0</jakarta.servlet.version>
+        <jakarta.jstl-api.version>3.0.2</jakarta.jstl-api.version>
         <jakarta.jstl.version>3.0.1</jakarta.jstl.version>
 
         <jakarta.annotation.version>3.0.0</jakarta.annotation.version>
-        <jakarta.validation.version>3.1.0</jakarta.validation.version>
+        <jakarta.validation.version>3.1.1</jakarta.validation.version>
 
-        <commons-net.version>3.11.1</commons-net.version>
+        <commons-net.version>3.13.0</commons-net.version>
         <jetbrains.annotations.version>26.1.0</jetbrains.annotations.version>
 
-        <otp.version>2.1.0</otp.version>
-        <H2.version>2.5.250</H2.version>
-        <zxing.version>3.5.4</zxing.version>
+        <otp.version>3.0.0</otp.version>
+        <H2.version>2.6.260</H2.version>
+        <zxing.version>3.6.0</zxing.version>
 
-        <gson.version>2.14.0</gson.version>
-        <org.json.version>20251224</org.json.version>
+        <gson.version>2.15.0</gson.version>
+        <org.json.version>20261213</org.json.version>
 
-        <junit.version>5.12.1</junit.version>
+        <junit.version>6.1.3</junit.version>
 
-        <plugin.compiler.version>3.13.0</plugin.compiler.version>
-        <plugin.war.version>3.4.0</plugin.war.version>
-        <plugin.deploy.version>3.1.3</plugin.deploy.version>
+        <plugin.compiler.version>3.16.0</plugin.compiler.version>
+        <plugin.war.version>3.5.1</plugin.war.version>
+        <plugin.deploy.version>3.2.0</plugin.deploy.version>
     </properties>
 
     <distributionManagement>
@@ -76,8 +77,8 @@
 
         <dependency>
             <groupId>com.projectt48</groupId>
-            <artifactId>modelUnify</artifactId>
-            <version>${projectt48.modelunify.version}</version>
+            <artifactId>globalModel</artifactId>
+            <version>${projectt48.globalModel.version}</version>
         </dependency>
 
         <dependency>
@@ -176,7 +177,7 @@
         <dependency>
             <groupId>jakarta.servlet.jsp.jstl</groupId>
             <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-            <version>${jakarta.jstl.version}</version>
+            <version>${jakarta.jstl-api.version}</version>
         </dependency>
 
         <dependency>
@@ -237,9 +238,9 @@
         </dependency>
 
         <!-- Moteurs d'exécution des bibliothèques projectt48, passées en `provided` :
-             T10, libertyDbConnect, logFacility, globalEncrypt-core et modelUnify ne les
+             T10, libertyDbConnect, logFacility, globalEncrypt-core et globalModel ne les
              embarquent plus, c'est à l'application hôte de les fournir et d'en choisir la
-             version. H2 2.5.250 et Flyway 13.5.0 : les plus hautes exigées du lot. -->
+             version. H2 2.6.260 et Flyway 13.15.0 : les plus hautes exigées du lot. -->
         <dependency>
             <groupId>com.zaxxer</groupId>
             <artifactId>HikariCP</artifactId>
@@ -249,61 +250,61 @@
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
-            <version>13.5.0</version>
+            <version>13.15.0</version>
         </dependency>
 
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
-            <version>13.5.0</version>
+            <version>13.15.0</version>
         </dependency>
 
         <dependency>
             <groupId>com.webauthn4j</groupId>
             <artifactId>webauthn4j-core</artifactId>
-            <version>0.31.10.RELEASE</version>
+            <version>0.32.1.RELEASE</version>
         </dependency>
 
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>33.6.0-jre</version>
+            <version>33.8.0-jre</version>
         </dependency>
 
         <dependency>
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
-            <version>2.6</version>
+            <version>2.7</version>
         </dependency>
 
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-core</artifactId>
-            <version>6.5.1</version>
+            <version>7.2.1</version>
         </dependency>
 
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-jdk18on</artifactId>
-            <version>1.84</version>
+            <version>1.87</version>
         </dependency>
 
         <dependency>
             <groupId>com.github.mwiede</groupId>
             <artifactId>jsch</artifactId>
-            <version>2.28.2</version>
+            <version>2.28.10</version>
         </dependency>
 
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
-            <version>1.27.1</version>
+            <version>1.28.0</version>
         </dependency>
 
         <dependency>
             <groupId>com.github.luben</groupId>
             <artifactId>zstd-jni</artifactId>
-            <version>1.5.6-8</version>
+            <version>1.6.0-3</version>
         </dependency>
 
     </dependencies>

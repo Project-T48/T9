@@ -13,6 +13,21 @@ import java.util.Set;
 
 public class T9 implements FullRealmDefinition {
 
+    /**
+     * L'instance T10 de T9 (dossier de données, préfixe des bases sur un serveur) : la donner fait de
+     * ce realm le realm par défaut. Elle ne change jamais, une autre valeur serait une autre instance.
+     */
+    @Override
+    public String instance() {
+        return "t9";
+    }
+
+    /** Nom affiché par les écrans T10 (connexion, panel d'administration). */
+    @Override
+    public String appName() {
+        return "T9";
+    }
+
     @Override
     public Set<Class<?>> unguardedServlets() {
         Set<Class<?>> set = new HashSet<>();

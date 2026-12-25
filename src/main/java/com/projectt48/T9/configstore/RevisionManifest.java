@@ -12,7 +12,7 @@ import java.util.Optional;
 /**
  * Le manifeste d'une section, {@code manifest.xml} : la liste de ses révisions.
  *
- * <p>Classe et non record, champs non finals : modelUnify relit un objet par réflexion. Une liste
+ * <p>Classe et non record, champs non finals : globalModel relit un objet par réflexion. Une liste
  * vide est écrite comme un élément vide et relue {@code null} ; les accesseurs le rattrapent.
  */
 public class RevisionManifest implements Serializable {

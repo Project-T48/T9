@@ -3,10 +3,10 @@
  */
 package com.projectt48.T9.configstore;
 
-import com.projectt48.modelUnify.api.ModelUnify;
-import com.projectt48.modelUnify.enums.ExportFormat;
-import com.projectt48.modelUnify.models.ParameterExport;
-import com.projectt48.modelUnify.models.ParameterImport;
+import com.projectt48.globalModel.api.GlobalModel;
+import com.projectt48.globalModel.enums.ExportFormat;
+import com.projectt48.globalModel.models.ParameterExport;
+import com.projectt48.globalModel.models.ParameterImport;
 
 import java.io.IOException;
 import java.io.Serializable;
@@ -28,10 +28,10 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Lecture et écriture des fichiers du socle : XML par modelUnify, écriture atomique, permissions
+ * Lecture et écriture des fichiers du socle : XML par globalModel, écriture atomique, permissions
  * restreintes au propriétaire.
  *
- * <p>Le socle ne dépend que du JDK et de modelUnify — ni du journal de l'application ni de ses
+ * <p>Le socle ne dépend que du JDK et de globalModel — ni du journal de l'application ni de ses
  * utilitaires de chemin — pour pouvoir être éprouvé hors serveur et repris tel quel d'une
  * application à l'autre.
  */
@@ -43,7 +43,7 @@ final class XmlFileIo {
     }
 
     static String toXml(Serializable value) {
-        return ModelUnify.exportModel(ParameterExport.builder(value)
+        return GlobalModel.exportModel(ParameterExport.builder(value)
                 .format(ExportFormat.XML)
                 .includeXmlDeclaration(true)
                 .build());
@@ -51,7 +51,7 @@ final class XmlFileIo {
 
     static <T> T fromXml(String xml, Class<T> type) {
         if (xml == null || xml.isBlank()) return null;
-        final Object model = ModelUnify.importData(ParameterImport.builder(xml, type).build());
+        final Object model = GlobalModel.importData(ParameterImport.builder(xml, type).build());
         return type.isInstance(model) ? type.cast(model) : null;
     }
 

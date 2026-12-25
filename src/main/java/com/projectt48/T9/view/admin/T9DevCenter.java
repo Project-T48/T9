@@ -2,6 +2,8 @@ package com.projectt48.T9.view.admin;
 
 import com.projectt48.T10.enums.Role;
 import com.projectt48.T10.interfaces.AccountRealm;
+import com.projectt48.T10.interfaces.RequiredPermission;
+import com.projectt48.T10.security.T10Permissions;
 import com.projectt48.T9.context.AccountBootstrap;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.view.panel.AppPanelBase;
@@ -24,7 +26,8 @@ import static com.projectt48.T10.enums.RouteAccess.PRIVATE;
 @Route("t9Dev")
 @RouteAlias("register")
 @RouteAlias("setting")
-@AccountRealm(access = PRIVATE, valueRealm = T9.class, requiredRoleForNoPublicAccess = Role.DEV)
+@AccountRealm(access = PRIVATE, valueRealm = T9.class)
+@RequiredPermission(T10Permissions.INSTALLATION_STRUCTURE)
 public class T9DevCenter extends AppPanelBase {
 
     @Override

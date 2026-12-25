@@ -5,21 +5,14 @@ package com.projectt48.T9.context;
 
 import com.projectt48.T10.api.Events;
 import com.projectt48.T10.api.RealmRegister;
-import com.projectt48.T10.records.AppConfig;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.service.UserLifecycleService;
 import com.projectt48.logFacility.LogAPI;
 
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class AccountBootstrap {
-
-    /**
-     * Nom affiché par les écrans T10 (connexion, panel d'administration).
-     */
-    private static final String APP_NAME = "T9";
 
     private static final AtomicBoolean LOGIN_HOOK = new AtomicBoolean();
 
@@ -32,11 +25,8 @@ public final class AccountBootstrap {
     }
 
     public static void register() {
-        new RealmRegister()
-                .appPref(new AppConfig(T9.class)
-                        .withAppName(APP_NAME)
-                        .withDefaultRealm(new T9().getRealmId().toLowerCase(Locale.ROOT)))
-                .register();
+        // l'instance et le nom du realm sont déclarés par sa classe
+        new RealmRegister().realm(T9.class).register();
 
         // une connexion au realm T9 inscrit l'utilisateur au service DDNS, ou prolonge son
         // activation, et le rattache au moteur s'il est actif. Enregistré une seule fois : la liste

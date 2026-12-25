@@ -1,6 +1,5 @@
 package com.projectt48.T9.view;
 
-import com.projectt48.T10.enums.Role;
 import com.projectt48.T10.enums.RouteAccess;
 import com.projectt48.T10.vaadin.api.VaadinSessionBridge;
 import com.projectt48.T10.interfaces.AccountRealm;
@@ -27,7 +26,7 @@ import static com.projectt48.T9.enums.InternalString.release;
 
 @Route("")
 @RouteAlias("home")
-@AccountRealm(access = RouteAccess.PUBLIC, valueRealm = T9.class, requiredRoleForNoPublicAccess = Role.ADMIN)
+@AccountRealm(access = RouteAccess.PUBLIC, valueRealm = T9.class)
 public class HomeView extends Composite<VerticalLayout> implements BeforeEnterObserver {
 
     public static final String NUMBER_VERSION = "1";

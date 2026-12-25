@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 /**
  * La déclaration d'une section de configuration : un répertoire {@code config/<id>/}, un type
- * sérialisé en XML par modelUnify, un mode d'application par défaut.
+ * sérialisé en XML par globalModel, un mode d'application par défaut.
  *
  * <p>Le type devrait être immuable — un record de préférence : la valeur active est gardée en
  * mémoire et rendue telle quelle à chaque lecture, si bien qu'un objet modifié en place changerait

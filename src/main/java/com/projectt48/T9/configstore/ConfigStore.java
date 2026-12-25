@@ -417,7 +417,7 @@ public final class ConfigStore {
 
     /**
      * Valide, sérialise, puis relit : ce qui est gardé en mémoire est ce qui est sur le disque, et
-     * une valeur que modelUnify ne sait pas relire est refusée avant d'être écrite.
+     * une valeur que globalModel ne sait pas relire est refusée avant d'être écrite.
      */
     private <T extends Serializable> Prepared<T> prepare(ConfigSection<T> section, T value) {
         final String error = section.validate(value);
