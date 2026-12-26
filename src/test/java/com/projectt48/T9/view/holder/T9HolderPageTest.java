@@ -6,6 +6,7 @@ import com.projectt48.T10.interfaces.RequiredPermission;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelEntry;
+import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +60,6 @@ class T9HolderPageTest {
     }
 
     private static PanelContext context(boolean forOperators) {
-        return new PanelContext(null, null, null, key -> "[" + key + "]", () -> "alice", id -> id, null, List.of(), forOperators);
+        return new PanelContext(null, null, null, key -> "[" + key + "]", () -> "alice", id -> id, null, List.of(), forOperators, QueryParameters.empty());
     }
 }

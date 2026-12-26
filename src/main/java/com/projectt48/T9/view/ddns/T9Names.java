@@ -56,9 +56,9 @@ public final class T9Names {
     }
 
     /**
-     * Propose les comptes d'une page qui travaille sur les données d'un utilisateur, et choisit le premier :
-     * le compte connecté d'abord — il peut ne pas encore être utilisateur du service —, puis tous les
-     * utilisateurs connus du service.
+     * Propose les comptes d'une page qui travaille sur les données d'un utilisateur, et choisit celui de
+     * l'adresse ou le premier : le compte connecté d'abord — il peut ne pas encore être utilisateur du
+     * service —, puis tous les utilisateurs connus du service.
      */
     public static void fill(PanelContext context, Select<String> select) {
         final LinkedHashSet<String> users = new LinkedHashSet<>();
@@ -68,6 +68,6 @@ public final class T9Names {
 
         select.setItemLabelGenerator(T9Names::user);
         select.setItems(List.copyOf(users));
-        if (!users.isEmpty()) select.setValue(users.getFirst());
+        context.opening(T9PanelContext.ACCOUNT, users).ifPresent(select::setValue);
     }
 }

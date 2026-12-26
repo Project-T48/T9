@@ -32,6 +32,7 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.NotFoundException;
+import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.server.VaadinSession;
 
 import java.util.List;
@@ -64,6 +65,8 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
     /** {@code null} quand l'entrée montrée n'a qu'une page. */
     private TabLayout<PanelPage> pageTabs;
     private Shown shown;
+    /** Les choix que porte l'adresse demandée ; les pages les lisent en se construisant. */
+    private QueryParameters choices = QueryParameters.empty();
     /** Vrai pendant la pose des onglets : le premier s'ouvre de lui-même, sans que personne l'ait choisi. */
     private boolean filling;
 
@@ -108,6 +111,7 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
             return;
         }
         shown = requested.get();
+        choices = event.getLocation().getQueryParameters();
         if (entryTabs == null) {
             buildFrame(VaadinSession.getCurrent());
         } else {
@@ -244,7 +248,7 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
     /** Une page en panne s'affiche en panne, sans emporter le centre. */
     private Component build(PanelPage page) {
         try {
-            return page.factory().apply(context);
+            return page.factory().apply(context.with(choices));
         } catch (RuntimeException failure) {
             LOG.log(System.Logger.Level.WARNING, "page " + page.titleKey() + " en échec", failure);
             return new Span(context.line("CsPageError", context.reason(failure)));

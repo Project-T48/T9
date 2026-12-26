@@ -3,6 +3,7 @@ package com.projectt48.T9.view.admin;
 import com.projectt48.T9.view.ddns.T9DomainEntries;
 import com.projectt48.T9.view.ddns.T9DomainList;
 import com.projectt48.T9.view.ddns.T9Names;
+import com.projectt48.T9.view.ddns.T9PanelContext;
 import com.projectt48.T9.view.ddns.T9SettingsForm;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.vaadinUi.components.form.FormComponent;
@@ -14,7 +15,10 @@ import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
-import com.vaadin.flow.function.SerializableFunction;
+import com.vaadin.flow.function.SerializableBiFunction;
+import com.vaadin.flow.router.QueryParameters;
+
+import java.util.Map;
 
 /**
  * Une page de la console qui montre les données d'un compte à choisir : ses domaines, ses entrées DNS, ses
@@ -22,14 +26,17 @@ import com.vaadin.flow.function.SerializableFunction;
  */
 final class T9UserPart extends Composite<VerticalLayout> {
 
-    private T9UserPart(PanelContext context, String titleKey, SerializableFunction<String, Component> content) {
+    private T9UserPart(PanelContext context, String titleKey, SerializableBiFunction<PanelContext, String, Component> content) {
         getContent().setPadding(false);
         final Div shown = new Div();
         shown.setWidthFull();
         final Select<String> user = new Select<>();
         user.addValueChangeListener(event -> {
             shown.removeAll();
-            if (event.getValue() != null) shown.add(content.apply(event.getValue()));
+            if (event.getValue() == null) return;
+            // les autres choix de l'adresse étaient ceux du compte précédent
+            if (event.isFromClient()) PanelContext.keep(Map.of(T9PanelContext.ACCOUNT, event.getValue()));
+            shown.add(content.apply(event.isFromClient() ? context.with(QueryParameters.empty()) : context, event.getValue()));
         });
 
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
@@ -42,14 +49,14 @@ final class T9UserPart extends Composite<VerticalLayout> {
     }
 
     static T9UserPart domains(PanelContext context) {
-        return new T9UserPart(context, "T9PanelRegistrars", idUser -> new T9DomainList(context, idUser));
+        return new T9UserPart(context, "T9PanelRegistrars", T9DomainList::new);
     }
 
     static T9UserPart entries(PanelContext context) {
-        return new T9UserPart(context, "T9PanelDns", idUser -> new T9DomainEntries(context, idUser));
+        return new T9UserPart(context, "T9PanelDns", T9DomainEntries::new);
     }
 
     static T9UserPart settings(PanelContext context) {
-        return new T9UserPart(context, "T9PanelUserSettings", idUser -> new T9SettingsForm(context, idUser));
+        return new T9UserPart(context, "T9PanelUserSettings", T9SettingsForm::new);
     }
 }

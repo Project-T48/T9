@@ -12,6 +12,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 
 import java.util.List;
+import java.util.Map;
 
 import static com.projectt48.T9.service.DnsConfigurationService.getAllConfigurationDNS;
 import static com.projectt48.T9.service.DnsConfigurationService.getAllIdConf;
@@ -41,7 +42,10 @@ public final class T9DomainEntries extends Composite<VerticalLayout> {
         }
         final Select<String> domain = new Select<>();
         domain.setItemLabelGenerator(this::name);
-        domain.addValueChangeListener(event -> show(event.getValue()));
+        domain.addValueChangeListener(event -> {
+            if (event.isFromClient() && event.getValue() != null) keep(event.getValue());
+            show(event.getValue());
+        });
         domain.setItems(domains);
 
         shown.setWidthFull();
@@ -49,7 +53,14 @@ public final class T9DomainEntries extends Composite<VerticalLayout> {
         form.add(new SelectRow<>(context.translate("T9PanelDomain"), context.translate("T9PanelDomainHelp"), domain)
                 .setLabelPosition(LabelPosition.ASIDE), shown);
         getContent().add(form);
-        domain.setValue(domains.getFirst());
+        context.opening(T9PanelContext.DOMAIN, domains).ifPresent(domain::setValue);
+    }
+
+    /** Dans la console, le domaine ne se retrouve qu'avec son compte. */
+    private void keep(String idConf) {
+        PanelContext.keep(context.forOperators()
+                ? Map.of(T9PanelContext.ACCOUNT, idUser, T9PanelContext.DOMAIN, idConf)
+                : Map.of(T9PanelContext.DOMAIN, idConf));
     }
 
     private void show(String idConf) {

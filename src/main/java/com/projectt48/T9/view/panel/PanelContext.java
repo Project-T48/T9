@@ -11,13 +11,19 @@ import com.projectt48.T9.configstore.RestartCoordinator;
 import com.projectt48.T9.configstore.SnapshotService;
 
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.router.Location;
+import com.vaadin.flow.router.QueryParameters;
+
 import java.io.Serializable;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -36,6 +42,7 @@ import java.util.function.Supplier;
  * @param logChannels  les canaux de journal consultables
  * @param forOperators l'écran est réservé à qui exploite l'application ; faux pour l'espace d'un titulaire,
  *                     qui n'a pas à lire les détails de la base ni les gestes d'un administrateur
+ * @param choices      ce que l'adresse de la page dit déjà choisi : un compte, un domaine
  */
 public record PanelContext(ConfigStore store,
                            SnapshotService snapshots,
@@ -45,7 +52,8 @@ public record PanelContext(ConfigStore store,
                            Function<String, String> names,
                            Runnable redeploy,
                            List<String> logChannels,
-                           boolean forOperators) {
+                           boolean forOperators,
+                           QueryParameters choices) {
 
     private static final System.Logger LOG = System.getLogger(PanelContext.class.getName());
     private static final DateTimeFormatter DATE_TIME =
@@ -53,6 +61,28 @@ public record PanelContext(ConfigStore store,
 
     public PanelContext {
         logChannels = logChannels == null ? List.of() : List.copyOf(logChannels);
+    }
+
+    /** Le même contexte, pour une page ouverte avec ces choix. */
+    public PanelContext with(QueryParameters choices) {
+        return new PanelContext(store, snapshots, restart, translator, actor, names, redeploy, logChannels, forOperators, choices);
+    }
+
+    /**
+     * Ce qu'une liste montre à l'ouverture : le choix gardé dans l'adresse, sinon le premier. Une adresse
+     * s'écrit à la main : ce qu'elle nomme n'est retenu que parmi ce que la page propose déjà.
+     */
+    public Optional<String> opening(String name, Collection<String> offered) {
+        return choices.getSingleParameter(name).filter(offered::contains).or(() -> offered.stream().findFirst());
+    }
+
+    /**
+     * Garde ces choix, et eux seuls, dans l'adresse de la page : ils survivent à une actualisation et se mettent
+     * en favori. L'entrée de l'historique est remplacée : « Précédent » ne repasse pas par chaque choix.
+     */
+    public static void keep(Map<String, String> choices) {
+        final UI ui = UI.getCurrent();
+        ui.getPage().getHistory().replaceState(null, new Location(ui.getActiveViewLocation().getPath(), QueryParameters.simple(choices)));
     }
 
     public String translate(String key) {

@@ -1,6 +1,6 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
 Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, puis à la 3.5.1 avec la 1.7.0.
 
@@ -115,6 +115,7 @@ Fait en 1.4.0. Chaque entrée a une icône et une adresse (`/t9Dev/domaines`), e
 - `/register` mène à Domaines, `/setting` à Comptes, page « Préférences DDNS ».
 - Réseau garde une seule page, avec ses deux parties.
 - `T9Page` porte la liste ; `T9PageTest` fige les adresses, qui sont dans des favoris.
+- **Le compte et le domaine choisis sont aussi dans l'adresse** depuis la 1.7.1 (`?compte=…&domaine=…`, des identifiants et non des noms) : actualiser, un favori et « Précédent » les gardent. L'adresse ne donne accès à rien : ce qu'elle nomme n'est retenu que si la page le propose déjà (`PanelContext.opening`). Rien n'est enregistré dans le navigateur ni en session, et vaadinUi n'y est pour rien : c'est à l'application de lier ses onglets à ses adresses.
 - Le bandeau de configuration ne s'affiche plus quand il n'y a rien à dire : la vue d'ensemble le dit.
 
 ### 3. Une vue d'ensemble qui répond à trois questions
@@ -204,7 +205,7 @@ Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
 
 ## Points d'attention
 
-- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page et hauteur des tableaux en 1.4.0 ; retrait des contournements avec vaadinUi 3.4.0 en 1.5.0 ; téléchargement, CSV, période et import d'un instantané en 1.6.0, avec `SnapshotService` ; rôle `USER` d'`AppPanelBase`, `forOperators` et `reason` de `PanelContext`, textes d'`ImportRow` en 1.7.0) est à reporter là-bas ; le reste va dans `view/admin`.
+- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page et hauteur des tableaux en 1.4.0 ; retrait des contournements avec vaadinUi 3.4.0 en 1.5.0 ; téléchargement, CSV, période et import d'un instantané en 1.6.0, avec `SnapshotService` ; rôle `USER` d'`AppPanelBase`, `forOperators` et `reason` de `PanelContext`, textes d'`ImportRow` en 1.7.0 ; choix gardés dans l'adresse en 1.7.1) est à reporter là-bas ; le reste va dans `view/admin`.
 - **`prod.bundle` suit la version de Vaadin.** Régénéré en 1.2.5 pour la 25.4.1. Après une montée de version, il faut le régénérer, sinon chaque construction de production recompile l'interface.
 - **vaadinUi 3.4.0** (1.5.0) comble les limites trouvées aux lots 1 et 2, et T9 n'a plus aucun de leurs contournements. Une version plus ancienne ne convient plus : T9 emploie `setAutoHeight`, `addComponentColumn` avec texte de recherche, `setContentFirst` et `LABEL_REVEAL`.
 - **vaadinUi 3.5.1** (1.7.0) donne au bouton d'`ImportRow` un texte et un nom pour un lecteur d'écran, que T9 traduit, et garde à sa place une colonne figée à droite. Les boutons d'une entrée DNS restent donc visibles sans faire défiler ; sur un téléphone, ils sont l'un sous l'autre pour laisser voir le nom, et l'état vient juste après lui.
