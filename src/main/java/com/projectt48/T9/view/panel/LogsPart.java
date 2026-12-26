@@ -40,29 +40,34 @@ public final class LogsPart extends Composite<VerticalLayout> {
     private final Select<String> channel = new Select<>();
     private final Select<String> level = new Select<>();
     private final TextField keyword = new TextField();
-    private final GridTable<LogPayload> grid = new GridTable<>();
+    private final GridTable<LogPayload> grid;
 
     public LogsPart(PanelContext context) {
         this.context = context;
+        this.grid = context.table();
         getContent().setPadding(false);
 
         channel.setItems(context.logChannels());
         if (!context.logChannels().isEmpty()) channel.setValue(context.logChannels().getFirst());
         level.setItems(ALL, Level.INFO.getName(), Level.WARNING.getName(), Level.SEVERE.getName());
+        level.setItemLabelGenerator(this::levelText);
         level.setValue(Level.WARNING.getName());
 
         grid.addDynamicColumn(context.translate("CsColDate"), LogPayload::timestamp);
         grid.addComponentColumn(context.translate("CsColLevel"),
-                payload -> new StatusBadge(payload.level() == null ? "—" : payload.level(), toneOf(payload.level())));
+                payload -> new StatusBadge(levelText(payload.level()), toneOf(payload.level())));
         grid.addDynamicColumn(context.translate("CsColClass"), LogPayload::className);
         grid.addDynamicColumn(context.translate("CsColMessage"), LogPayload::message);
         grid.setEmptyState(EmptyState.builder(context.translate("CsLogsEmpty")).compact(true).build());
 
         final Button refresh = new Button(context.translate("CsRefresh"), event -> refresh());
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
-        form.add(new Rules().createTitle(context.translate("CsLogsTitle")),
-                new SelectRow<>(context.translate("CsLogsChannel"), context.translate("CsLogsChannelHelp"), channel),
-                new SelectRow<>(context.translate("CsLogsLevel"), context.translate("CsLogsLevelHelp"), level),
+        form.add(new Rules().createTitle(context.translate("CsLogsTitle")));
+        // un seul canal : rien à choisir
+        if (context.logChannels().size() > 1) {
+            form.add(new SelectRow<>(context.translate("CsLogsChannel"), context.translate("CsLogsChannelHelp"), channel));
+        }
+        form.add(new SelectRow<>(context.translate("CsLogsLevel"), context.translate("CsLogsLevelHelp"), level),
                 new TextFieldRow(context.translate("CsLogsKeyword"), context.translate("CsLogsKeywordHelp"), keyword),
                 new ButtonRow(ButtonClass.buttonBlue, refresh),
                 grid);
@@ -83,6 +88,15 @@ public final class LogsPart extends Composite<VerticalLayout> {
             Collections.reverse(logs);
             grid.setItems(logs.size() > MAX_ENTRIES ? logs.subList(0, MAX_ENTRIES) : logs);
         });
+    }
+
+    /** Les niveaux que l'écran propose ont un texte ; un autre s'affiche tel quel. */
+    private String levelText(String level) {
+        if (level == null) return "—";
+        return switch (level) {
+            case ALL, "INFO", "WARNING", "SEVERE" -> context.translate("Level_" + level);
+            default -> level;
+        };
     }
 
     /** Le niveau lu d'un coup d'œil : la couleur répète le mot, elle ne le remplace pas. */

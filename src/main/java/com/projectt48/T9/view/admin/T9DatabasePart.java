@@ -54,10 +54,11 @@ public final class T9DatabasePart extends Composite<VerticalLayout> {
     private final Span console = new Span();
     private final IntegerField port = new IntegerField();
     private final Checkbox allowOthers = new Checkbox();
-    private final GridTable<Path> backups = new GridTable<>();
+    private final GridTable<Path> backups;
 
     public T9DatabasePart(PanelContext context) {
         this.context = context;
+        this.backups = context.table();
         getContent().setPadding(false);
 
         final H2ConsoleSetting setting = context.store().active(T9ConfigStore.H2_CONSOLE);
@@ -75,10 +76,10 @@ public final class T9DatabasePart extends Composite<VerticalLayout> {
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
         form.add(rules.createTitle(context.translate("T9PanelH2Console")), console,
-                rules.createRuleLabelLeft(context.translate("T9PanelJdbcUrl") + " : " + DbParam.jdbcUrl() + " — " + DbParam.user()),
+                rules.createRuleLabelLeft(context.line("T9PanelJdbcUrl", DbParam.jdbcUrl() + " — " + DbParam.user())),
                 PanelDialogs.action(context.translate("T9PanelH2Credentials"), ButtonClass.buttonGrey, () ->
                         PanelDialogs.confirmTyped(context, context.translate("T9PanelH2Credentials"),
-                                context.translate("T9PanelH2CredentialsConfirm"), "SHOW", this::showCredentials)));
+                                context.translate("T9PanelH2CredentialsConfirm"), context.translate("WordShow"), this::showCredentials)));
         form.createMultiColumnRow(
                 PanelDialogs.action(context.translate("T9PanelH2Start"), ButtonClass.buttonGreen, () -> consoleGesture("h2.console.start", DbParam::startH2Console)),
                 PanelDialogs.action(context.translate("T9PanelH2Stop"), ButtonClass.buttonRed, () -> consoleGesture("h2.console.stop", DbParam::stopH2Console)));
@@ -100,8 +101,8 @@ public final class T9DatabasePart extends Composite<VerticalLayout> {
 
     private void refresh() {
         final String url = DbParam.h2ConsoleUrl();
-        console.setText(context.translate("T9PanelH2Console") + " : "
-                + (url == null ? context.translate("T9PanelEngineStopped") : context.translate("T9PanelEngineRunning") + " — " + url));
+        console.setText(context.line("T9PanelH2Console",
+                url == null ? context.translate("T9PanelEngineStopped") : context.translate("T9PanelEngineRunning") + " — " + url));
         backups.setItems(list());
     }
 
@@ -109,11 +110,11 @@ public final class T9DatabasePart extends Composite<VerticalLayout> {
         final H2ConnectionInfo info = DbParam.connectionInfo();
         context.audit("h2.credentials.show", "database", "console");
         PanelDialogs.showText(context, context.translate("T9PanelH2Credentials"),
-                "URL        : " + info.webUrl() + "\n"
-                        + "Driver     : " + info.driver() + "\n"
-                        + "JDBC URL   : " + info.jdbcUrl() + "\n"
-                        + "User       : " + info.user() + "\n"
-                        + "Password   : " + info.password());
+                String.join("\n", context.line("T9PanelH2Console", info.webUrl()),
+                        context.line("T9PanelJdbcDriver", info.driver()),
+                        context.line("T9PanelJdbcUrl", info.jdbcUrl()),
+                        context.line("T9PanelJdbcUser", info.user()),
+                        context.line("T9PanelJdbcPassword", info.password())));
     }
 
     private void consoleGesture(String action, Runnable gesture) {

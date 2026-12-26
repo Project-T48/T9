@@ -10,6 +10,7 @@ import com.projectt48.T9.configstore.ConfigStoreException;
 import com.projectt48.T9.configstore.RestartCoordinator;
 import com.projectt48.T9.configstore.SnapshotService;
 
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
 import java.io.Serializable;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,6 +30,7 @@ import java.util.function.Supplier;
  *
  * @param translator   clé → texte, dans la langue de la session
  * @param actor        l'utilisateur à inscrire dans les révisions et l'audit
+ * @param names        identifiant → nom lisible : comptes, sections, auteurs et cibles de l'audit
  * @param redeploy     le redéploiement de l'application ; {@code null} si elle n'en a pas
  * @param logChannels  les canaux de journal consultables
  */
@@ -37,6 +39,7 @@ public record PanelContext(ConfigStore store,
                            RestartCoordinator restart,
                            Function<String, String> translator,
                            Supplier<String> actor,
+                           Function<String, String> names,
                            Runnable redeploy,
                            List<String> logChannels) {
 
@@ -50,6 +53,34 @@ public record PanelContext(ConfigStore store,
 
     public String translate(String key) {
         return translator.apply(key);
+    }
+
+    /** « Libellé : valeur », ponctué comme dans la langue de la session. */
+    public String line(String key, Object value) {
+        return translate("UiLabelValue").formatted(translate(key), value);
+    }
+
+    /** Le texte d'une clé, ou {@code fallback} si elle n'en a pas : T10 rend alors {@code [fichier: clé]}. */
+    public String translateOr(String key, String fallback) {
+        final String text = translate(key);
+        return text.endsWith(key + "]") ? fallback : text;
+    }
+
+    /** Le texte d'une valeur d'énumération, sous {@code <énumération>_<valeur>}. */
+    public String label(Enum<?> value) {
+        return translate(value.getDeclaringClass().getSimpleName() + "_" + value.name());
+    }
+
+    /** Le nom lisible d'un identifiant ; les données, elles, gardent l'identifiant. */
+    public String name(String id) {
+        return names.apply(id);
+    }
+
+    /** Un tableau dont les textes sont dans la langue de la session : ceux de vaadinUi sont en anglais. */
+    public <T> GridTable<T> table() {
+        return new GridTable<T>()
+                .setLabel(GridTable.LABEL_PAGE, translate("UiTablePage"))
+                .setLabel(GridTable.LABEL_SEARCH, translate("UiTableSearch"));
     }
 
     public String currentActor() {
@@ -72,10 +103,10 @@ public record PanelContext(ConfigStore store,
         try {
             action.run();
         } catch (ConfigStoreException refused) {
-            PanelDialogs.notify(translate("CsActionFailed") + " : " + refused.getMessage(), false);
+            PanelDialogs.notify(line("CsActionFailed", refused.getMessage()), false);
         } catch (RuntimeException failure) {
             LOG.log(System.Logger.Level.WARNING, "geste d'exploitation en échec", failure);
-            PanelDialogs.notify(translate("CsActionFailed") + " : " + failure.getMessage(), false);
+            PanelDialogs.notify(line("CsActionFailed", failure.getMessage()), false);
         }
     }
 

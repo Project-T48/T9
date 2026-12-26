@@ -1,24 +1,20 @@
 package com.projectt48.T9.enums;
 
+/** Le temps entre deux mises à jour. Ses textes sont dans les fichiers de langue, sous {@code UpdateFrequency_*}. */
 public enum UpdateFrequency {
 
-    MINUTELY("Chaque minute", 60, "1 min"),
-    EVERY_5_MINUTES("Toutes les 5 minutes", 300, "5 min"),
-    EVERY_15_MINUTES("Toutes les 15 minutes", 900, "15 min"),
-    EVERY_30_MINUTES("Toutes les 30 minutes", 1800, "30 min"),
-    HOURLY("Chaque heure", 3600, "1 h"),
-    EVERY_12_HOURS("Toutes les 12 heures", 43200, "12 h"),
-    DAILY("Chaque jour", 86400, "24 h");
+    MINUTELY(60),
+    EVERY_5_MINUTES(300),
+    EVERY_15_MINUTES(900),
+    EVERY_30_MINUTES(1800),
+    HOURLY(3600),
+    EVERY_12_HOURS(43200),
+    DAILY(86400);
 
-    private final String name;              // Description de l'action (ex: "Chaque heure")
-    private final int delay;                 // Délai en secondes (ex: 3600)
-    private final String delayFriendlyName;  // Format court de la durée (ex: "1 h")
+    private final int delay; // en secondes
 
-    // Constructeur
-    UpdateFrequency(String name, int delay, String delayFriendlyName) {
-        this.name = name;
+    UpdateFrequency(int delay) {
         this.delay = delay;
-        this.delayFriendlyName = delayFriendlyName;
     }
 
     /**
@@ -33,17 +29,8 @@ public enum UpdateFrequency {
         return HOURLY; // Valeur par défaut
     }
 
-    // Getters
-    public String getName() {
-        return name;
-    }
-
     public int getDelay() {
         return delay;
-    }
-
-    public String getDelayFriendlyName() {
-        return delayFriendlyName;
     }
 
     /**

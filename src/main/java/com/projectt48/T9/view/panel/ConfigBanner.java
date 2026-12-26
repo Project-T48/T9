@@ -43,7 +43,7 @@ public final class ConfigBanner extends Composite<Div> {
         final List<SectionState> states = store.sections().stream().map(store::state).toList();
         for (SectionState state : states) {
             if (!state.readable() || !state.intact()) {
-                banners.add(callout(Tone.ERROR, context.translate("CsBannerUnhealthy") + " " + state.id()));
+                banners.add(callout(Tone.ERROR, context.translate("CsBannerUnhealthy") + " " + context.name(state.id())));
                 alert = true;
             }
         }

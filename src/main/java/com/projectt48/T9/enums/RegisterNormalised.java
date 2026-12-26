@@ -9,7 +9,7 @@ import java.util.HashMap;
 public enum RegisterNormalised {
 
     // Chaque élément de l'enum implémente sa propre version de la méthode abstraite
-    CloudFlare(new RegisterString("7ac024ff-def6-4f31-8ba3-0fb14426446c", "CloudFlare", "fa-cloudflare")) {
+    CloudFlare(new RegisterString("7ac024ff-def6-4f31-8ba3-0fb14426446c", "Cloudflare", "fa-cloudflare")) {
         @Override
         public ConfigurationService<?> createServiceInstance() {
             return new CloudflareConfigService();

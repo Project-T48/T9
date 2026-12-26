@@ -38,15 +38,16 @@ public final class T9EnginePart extends Composite<VerticalLayout> {
 
     private final PanelContext context;
     private final Span status = new Span();
-    private final GridTable<Clock> grid = new GridTable<>();
+    private final GridTable<Clock> grid;
     private final IntegerField preparing = new IntegerField();
     private final IntegerField freeze = new IntegerField();
 
     public T9EnginePart(PanelContext context) {
         this.context = context;
+        this.grid = context.table();
         getContent().setPadding(false);
 
-        grid.addDynamicColumn(context.translate("T9PanelColUser"), Clock::idUser);
+        grid.addComponentColumn(context.translate("T9PanelColUser"), clock -> T9Names.userLabel(clock.idUser()));
         grid.addDynamicColumn(context.translate("T9PanelColRemaining"), clock -> duration(clock.remaining()));
         grid.addDynamicColumn(context.translate("T9PanelColCycle"), clock -> duration(clock.cycle()));
         grid.setEmptyState(EmptyState.builder(context.translate("T9PanelEngineEmpty")).compact(true).build());
@@ -79,7 +80,7 @@ public final class T9EnginePart extends Composite<VerticalLayout> {
 
     private void refresh() {
         final UpdateService engine = getInstanceUpdateService();
-        status.setText(context.translate("T9PanelEngineStatus") + " : " + engine.getStatus().name());
+        status.setText(context.line("T9PanelEngineStatus", context.label(engine.getStatus())));
         final Map<String, Long> cycles = engine.cycleSeconds();
         final List<Clock> clocks = engine.remainingSeconds().entrySet().stream()
                 .map(entry -> new Clock(entry.getKey(), entry.getValue(), cycles.getOrDefault(entry.getKey(), 0L)))

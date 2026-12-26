@@ -16,7 +16,6 @@ import com.projectt48.T9.view.panel.PanelDialogs;
 import com.projectt48.vaadinUi.components.feedback.EmptyState;
 import com.projectt48.vaadinUi.components.feedback.StatusBadge;
 import com.projectt48.vaadinUi.components.feedback.Tone;
-import com.projectt48.vaadinUi.components.form.ButtonClass;
 import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
 import com.projectt48.vaadinUi.components.tags.Tags;
@@ -46,11 +45,12 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
     private final PanelContext context;
     private final String idUser;
     private final String idConf;
-    private final GridTable<DnsEntry> grid = new GridTable<>();
+    private final GridTable<DnsEntry> grid;
     private final List<DnsEntry> entries;
 
     public T9DnsGrid(PanelContext context, String idUser, String idConf) {
         this.context = context;
+        this.grid = context.table();
         this.idUser = idUser;
         this.idConf = idConf;
         getContent().setPadding(false);
@@ -107,7 +107,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
     private Component ipSupportSelect(DnsEntry entry) {
         final Select<IpSupport> select = new Select<>();
         select.setItems(IpSupport.values());
-        select.setItemLabelGenerator(IpSupport::getFriendlyName);
+        select.setItemLabelGenerator(context::label);
         select.setValue(entry.getIpSupport());
         select.addValueChangeListener(event -> {
             if (!event.isFromClient() || event.getValue() == null || event.getValue() == entry.getIpSupport()) return;
@@ -121,10 +121,10 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
     }
 
     /**
-     * L'état de synchronisation d'une entrée, en badge : le nom de l'état, la couleur qui le répète —
+     * L'état de synchronisation d'une entrée, en badge : son texte, la couleur qui le répète —
      * accepté par le registrar, en cours, à reprendre.
      */
-    private static StatusBadge syncBadge(SyncState state) {
+    private StatusBadge syncBadge(SyncState state) {
         if (state == null) return new StatusBadge("—", Tone.NEUTRAL);
         final Tone tone = switch (state) {
             case SYNCED -> Tone.SUCCESS;
@@ -133,7 +133,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
             case PENDING, PREPARING, RUNNING -> Tone.INFO;
             case IDLE, SKIPPED -> Tone.NEUTRAL;
         };
-        return new StatusBadge(state.name(), tone);
+        return new StatusBadge(context.label(state), tone);
     }
 
     /**

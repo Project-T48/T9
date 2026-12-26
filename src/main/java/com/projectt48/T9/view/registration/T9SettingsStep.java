@@ -43,11 +43,10 @@ import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
  */
 public class T9SettingsStep extends Composite<VerticalLayout> implements RegistrationStepView {
 
-    private final Select<IpSupport> ipType = select(IpSupport.values(), IpSupport::getFriendlyName);
-    private final Select<ProviderIpV4> providerV4 = select(ProviderIpV4.values(), ProviderIpV4::getFriendlyName);
-    private final Select<ProviderIpV6> providerV6 = select(ProviderIpV6.values(), ProviderIpV6::getFriendlyName);
-    private final Select<UpdateFrequency> frequency = select(UpdateFrequency.values(),
-            value -> value.getName() + " (" + value.getDelayFriendlyName() + ")");
+    private final Select<IpSupport> ipType = select(IpSupport.values(), I18n::label);
+    private final Select<ProviderIpV4> providerV4 = select(ProviderIpV4.values(), I18n::label);
+    private final Select<ProviderIpV6> providerV6 = select(ProviderIpV6.values(), I18n::label);
+    private final Select<UpdateFrequency> frequency = select(UpdateFrequency.values(), I18n::label);
 
     public T9SettingsStep() {
         getContent().setPadding(false);

@@ -14,6 +14,14 @@ public class I18n {
         return com.projectt48.T10.api.Prefs.translate(realmId(), bundle.getNameFile(), key, VaadinSessionBridge.toHttpSession(VaadinSession.getCurrent()));
     }
 
+    /** Le texte d'une valeur d'énumération montrée à l'écran, sous {@code <énumération>_<valeur>}. */
+    public static String label(Enum<?> value) {
+        return translate(Bundle.general, labelKey(value));
+    }
+
+    public static String labelKey(Enum<?> value) {
+        return value.getDeclaringClass().getSimpleName() + "_" + value.name();
+    }
 
     // --- L'ENUM INTERNE AVEC SA VALEUR ---
     public enum Bundle {

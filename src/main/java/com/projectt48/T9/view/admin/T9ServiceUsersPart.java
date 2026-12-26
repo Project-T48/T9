@@ -39,18 +39,17 @@ import java.util.stream.Collectors;
  */
 public final class T9ServiceUsersPart extends Composite<VerticalLayout> {
 
-    private static final String DELETE_WORD = "DELETE";
-
     private final PanelContext context;
-    private final GridTable<ServiceUser> grid = new GridTable<>();
+    private final GridTable<ServiceUser> grid;
     private final Div notice = new Div();
     private Set<String> withoutAccount = Set.of();
 
     public T9ServiceUsersPart(PanelContext context) {
         this.context = context;
+        this.grid = context.table();
         getContent().setPadding(false);
 
-        grid.addDynamicColumn(context.translate("T9PanelColUser"), ServiceUser::idUser);
+        grid.addComponentColumn(context.translate("T9PanelColUser"), row -> T9Names.userLabel(row.idUser()));
         grid.addComponentColumn(context.translate("CsColStatus"), this::status);
         grid.addDynamicColumn(context.translate("T9PanelColExpire"), row -> row.expiresAt() == 0 ? "—" : PanelContext.formatTime(row.expiresAt()));
         grid.addComponentColumn(context.translate("CsColActions"), this::actions);
@@ -85,7 +84,7 @@ public final class T9ServiceUsersPart extends Composite<VerticalLayout> {
             case userDisabledManual -> Tone.NEUTRAL;
             case userDisabledDelay -> Tone.WARNING;
         };
-        return new StatusBadge(context.translate("T9PanelStatus_" + row.status().name()), tone);
+        return new StatusBadge(context.label(row.status()), tone);
     }
 
     private void refresh() {
@@ -117,7 +116,7 @@ public final class T9ServiceUsersPart extends Composite<VerticalLayout> {
     private void confirmErase(ServiceUser row) {
         final String domains = domains(row.idUser());
         PanelDialogs.confirmTyped(context, context.translate("T9PanelUserEraseTitle") + " " + row.idUser(),
-                context.translate("T9PanelUserEraseConfirm") + " " + (domains.isEmpty() ? "—" : domains), DELETE_WORD, () -> {
+                context.translate("T9PanelUserEraseConfirm") + " " + (domains.isEmpty() ? "—" : domains), context.translate("WordDelete"), () -> {
                     UserLifecycleService.eraseUserWithoutAccount(row.idUser());
                     context.audit("ddns.user.erase", row.idUser(), "compte inconnu de T10");
                     PanelDialogs.notify(context.translate("T9PanelUserErased"), true);
@@ -138,7 +137,7 @@ public final class T9ServiceUsersPart extends Composite<VerticalLayout> {
     private Button serviceAction(ServiceUser row) {
         return switch (row.status()) {
             case userEnabled -> PanelDialogs.button(context.translate("T9PanelUserDisable"), () ->
-                    PanelDialogs.confirm(context, context.translate("T9PanelUserDisable"), row.idUser(), () -> {
+                    PanelDialogs.confirm(context, context.translate("T9PanelUserDisable"), T9Names.user(row.idUser()), () -> {
                         UserLifecycleService.toggleUserServiceLive(row.idUser());
                         done("ddns.user.disable", row);
                     }));

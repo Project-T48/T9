@@ -46,15 +46,15 @@ public final class PendingChangesPart extends Composite<VerticalLayout> {
 
         for (ConfigSection<?> section : pending) {
             final Revision revision = store.state(section).pending();
-            form.add(rules.createRuleLabelLeft(section.id() + (revision == null ? ""
-                    : " — r" + revision.rev() + " — " + revision.actor() + " — " + PanelContext.formatTime(revision.timestamp()))));
+            form.add(rules.createRuleLabelLeft(context.name(section.id()) + (revision == null ? ""
+                    : " — r" + revision.rev() + " — " + context.name(revision.actor()) + " — " + PanelContext.formatTime(revision.timestamp()))));
             form.add(PanelDialogs.compare(context.translate("CsActive"), store.activeXml(section),
                     context.translate("CsPending"), store.pendingXml(section)));
 
             // Côte à côte : retirer, et appliquer tout de suite quand l'application sait se redéployer.
             final List<Component> actions = new ArrayList<>();
             actions.add(PanelDialogs.action(context.translate("CsDiscard"), ButtonClass.buttonGrey, () ->
-                    PanelDialogs.confirm(context, context.translate("CsDiscard"), context.translate("CsDiscardConfirm") + " " + section.id(), () -> {
+                    PanelDialogs.confirm(context, context.translate("CsDiscard"), context.translate("CsDiscardConfirm") + " " + context.name(section.id()), () -> {
                         store.discard(section, context.currentActor());
                         PanelDialogs.notify(context.translate("CsDiscarded"), true);
                         render();
@@ -81,7 +81,7 @@ public final class PendingChangesPart extends Composite<VerticalLayout> {
         switch (result.outcome()) {
             case PROMOTED -> {
                 redeploy.run();
-                PanelDialogs.notify(context.translate("CsApplied") + " " + section.id() + " r" + result.rev(), true);
+                PanelDialogs.notify(context.translate("CsApplied") + " " + context.name(section.id()) + " r" + result.rev(), true);
             }
             case FAILED -> PanelDialogs.notify(context.translate("CsApplyFailed") + " " + result.error(), false);
             case NONE -> PanelDialogs.notify(context.translate("CsPendingNone"), true);

@@ -35,9 +35,9 @@ public final class T9DashboardPart extends Composite<VerticalLayout> {
 
         final BootReport report = context.store().lastBootReport();
         line("T9PanelLastBoot", report == null ? "—"
-                : PanelContext.formatTime(report.timestamp()) + " — " + report.promoted().size() + " / "
-                + report.failed().size() + " / " + report.adopted().size());
-        line("CsBannerPending", context.store().sections().stream().filter(context.store()::hasPending).count());
+                : PanelContext.formatTime(report.timestamp()) + " — " + context.translate("T9PanelLastBootCounts")
+                .formatted(report.promoted().size(), report.failed().size(), report.adopted().size()));
+        line("CsPendingTitle", context.store().sections().stream().filter(context.store()::hasPending).count());
         line("CsSystemSupervised", context.translate(context.restart().isSupervised() ? "CsYes" : "CsNo"));
         getContent().add(form);
     }

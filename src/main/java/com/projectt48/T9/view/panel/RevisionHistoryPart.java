@@ -29,22 +29,23 @@ public final class RevisionHistoryPart extends Composite<VerticalLayout> {
 
     private final PanelContext context;
     private final Select<ConfigSection<?>> section = new Select<>();
-    private final GridTable<Revision> grid = new GridTable<>();
+    private final GridTable<Revision> grid;
 
     public RevisionHistoryPart(PanelContext context) {
         this.context = context;
+        this.grid = context.table();
         getContent().setPadding(false);
 
         final List<ConfigSection<?>> sections = context.store().sections();
         section.setItems(sections);
-        section.setItemLabelGenerator(item -> item.id() + " — " + item.mode());
+        section.setItemLabelGenerator(item -> context.name(item.id()) + " — " + context.label(item.mode()));
         section.addValueChangeListener(event -> refresh());
 
         grid.addDynamicColumn(context.translate("CsColRev"), revision -> "r" + revision.rev());
         grid.addDynamicColumn(context.translate("CsColDate"), revision -> PanelContext.formatTime(revision.timestamp()));
-        grid.addDynamicColumn(context.translate("CsColActor"), Revision::actor);
-        grid.addDynamicColumn(context.translate("CsColMode"), revision -> revision.applyMode().name());
-        grid.addDynamicColumn(context.translate("CsColStatus"), revision -> revision.status().name());
+        grid.addDynamicColumn(context.translate("CsColActor"), revision -> context.name(revision.actor()));
+        grid.addDynamicColumn(context.translate("CsColMode"), revision -> context.label(revision.applyMode()));
+        grid.addDynamicColumn(context.translate("CsColStatus"), revision -> context.label(revision.status()));
         grid.addDynamicColumn(context.translate("CsColComment"), Revision::comment);
         grid.addComponentColumn(context.translate("CsColActions"), this::actions);
         grid.setEmptyState(EmptyState.builder(context.translate("CsHistoryEmpty")).compact(true).build());
@@ -80,13 +81,13 @@ public final class RevisionHistoryPart extends Composite<VerticalLayout> {
         final ConfigSection<?> current = section.getValue();
         final HorizontalLayout actions = new HorizontalLayout();
         actions.add(PanelDialogs.button(context.translate("CsView"), () ->
-                PanelDialogs.showText(context, current.id() + " r" + revision.rev(),
+                PanelDialogs.showText(context, context.name(current.id()) + " r" + revision.rev(),
                         context.store().revisionXml(current, revision.rev()).orElse(""))));
 
         if (revision.status() != RevisionStatus.ACTIVE && revision.status() != RevisionStatus.PENDING) {
             actions.add(PanelDialogs.button(context.translate("CsRollback"), () ->
                     PanelDialogs.confirm(context, context.translate("CsRollback"),
-                            context.translate("CsRollbackConfirm") + " r" + revision.rev() + " (" + current.mode() + ")",
+                            context.translate("CsRollbackConfirm") + " r" + revision.rev() + " (" + context.label(current.mode()) + ")",
                             () -> rollback(current, revision))));
         }
         return actions;

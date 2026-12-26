@@ -1,21 +1,20 @@
 package com.projectt48.T9.enums;
 
+/** Les services interrogés, dans l'ordre. Leurs textes sont dans les fichiers de langue, sous {@code ProviderIpV6_*}. */
 public enum ProviderIpV6 {
 
-    provider_A("https://api6.ipify.org", "https://ipv6.icanhazip.com", "https://v6.ident.me", "Priorité Ipify v6 (Secours: Icanhazip / Ident.me)"),
-    provider_B("https://ipv6.icanhazip.com", "https://v6.ident.me", "https://api6.ipify.org", "Priorité Icanhazip v6 (Secours: Ident.me / Ipify)"),
-    provider_C("https://v6.ident.me", "https://api6.ipify.org", "https://ipv6.icanhazip.com", "Priorité Ident.me v6 (Secours: Ipify / Icanhazip)");
+    provider_A("https://api6.ipify.org", "https://ipv6.icanhazip.com", "https://v6.ident.me"),
+    provider_B("https://ipv6.icanhazip.com", "https://v6.ident.me", "https://api6.ipify.org"),
+    provider_C("https://v6.ident.me", "https://api6.ipify.org", "https://ipv6.icanhazip.com");
 
     private final String urlMain;
     private final String urlBackup1;
     private final String urlBackup2;
-    private final String friendlyName;
 
-    ProviderIpV6(String urlMain, String urlBackup1, String urlBackup2, String friendlyName) {
+    ProviderIpV6(String urlMain, String urlBackup1, String urlBackup2) {
         this.urlMain = urlMain;
         this.urlBackup1 = urlBackup1;
         this.urlBackup2 = urlBackup2;
-        this.friendlyName = friendlyName;
     }
 
     public String getUrlMain() {
@@ -30,12 +29,9 @@ public enum ProviderIpV6 {
         return urlBackup2;
     }
 
-    public String getFriendlyName() {
-        return friendlyName;
-    }
-
+    /** Le service prioritaire : c'est ce que l'audit retient d'un changement de réglage. */
     @Override
     public String toString() {
-        return this.friendlyName;
+        return urlMain;
     }
 }

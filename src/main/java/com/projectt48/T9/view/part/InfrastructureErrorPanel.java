@@ -7,14 +7,11 @@ import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.enums.Length;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.functions.IdUtil;
-import com.projectt48.T9.functions.T9Version;
 import com.projectt48.logFacility.LogAPI;
 import com.projectt48.vaadinUi.components.cardcontainer.CardContainer;
 import com.projectt48.vaadinUi.components.errorpanel.ErrorPanel;
 import com.projectt48.vaadinUi.components.form.ButtonClass;
 import com.projectt48.vaadinUi.components.form.row.ButtonRow;
-import com.projectt48.vaadinUi.components.maincontent.MainContent;
-import com.projectt48.vaadinUi.components.playcircleanimation.PlayCircleAnimation;
 import com.projectt48.vaadinUi.components.rules.Rules;
 import com.projectt48.vaadinUi.utils.T48Theme;
 import com.vaadin.flow.component.Composite;
@@ -33,8 +30,6 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.servlet.http.HttpServletResponse;
 
 import static com.projectt48.T10.functions.PreferenceByContext.isDarkTheme;
-import static com.projectt48.T9.enums.InternalString.release;
-import static com.projectt48.T9.view.HomeView.NUMBER_VERSION;
 
 /**
  * Les pages d'erreur 404 et 500.
@@ -86,31 +81,19 @@ public class InfrastructureErrorPanel {
                                           String details, boolean darkTheme) {
         T48Theme.apply(darkTheme);
 
-        final CardContainer cardContainer = new CardContainer();
-        final Rules ruleCenter = new Rules();
+        final Rules rules = new Rules();
+        final CardContainer cards = new CardContainer();
+        final Div card = cards.createCard95();
+        card.add(new ErrorPanel(errorCode, title, description));
+        if (details != null) card.add(rules.createRuleLabelLeft(t("errorDetails")), new Pre(details));
+        card.add(new ButtonRow(ButtonClass.buttonBlue, new Button(t("errorBackHome"), event -> UI.getCurrent().navigate(""))));
+        rules.createRuleCenter(card);
+        cards.add(rules);
 
-        final Div cardError = cardContainer.createCard95();
-        cardError.add(new ErrorPanel(errorCode, title, description));
-        if (details != null) {
-            cardError.add(ruleCenter.createRuleLabelLeft(t("errorDetails")), new Pre(details));
-        }
-        ruleCenter.createRuleCenter(cardError);
-        ruleCenter.createRuleGuideLine();
-
-        final Div cardDetails = cardContainer.createCard95();
-        cardDetails.add(ruleCenter.createRuleLabelLeft(t("homeVersionName")));
-        cardDetails.add(ruleCenter.createBoldSpan(T9Version.version()));
-        cardDetails.add(ruleCenter.createRuleLabelLeft(t("homeVersionCode")));
-        cardDetails.add(ruleCenter.createBoldSpan(NUMBER_VERSION));
-        cardDetails.add(ruleCenter.createRuleLabelLeft(t("homeVersionBranch")));
-        cardDetails.add(ruleCenter.createBoldSpan(release.getValue()));
-
-        final Button homeButton = new Button(t("errorBackHome"), event -> UI.getCurrent().navigate(""));
-        cardDetails.add(new ButtonRow(ButtonClass.buttonRed, homeButton));
-
-        ruleCenter.createRuleCenter(cardDetails);
-        cardContainer.add(ruleCenter);
-        mainLayout.add(new MainContent(cardContainer));
+        mainLayout.setPadding(false);
+        mainLayout.setMargin(false);
+        mainLayout.removeAll();
+        mainLayout.add(SiteFrame.page(cards));
     }
 
     @AnonymousAllowed
@@ -124,13 +107,7 @@ public class InfrastructureErrorPanel {
         @Override
         public int setErrorParameter(BeforeEnterEvent event, ErrorParameter<NotFoundException> parameter) {
             final String description = t("errorNotFoundText") + " /" + event.getLocation().getPath();
-            final boolean darkTheme = darkTheme();
-
-            new PlayCircleAnimation(
-                    this,
-                    PlayCircleAnimation.getAnimationStyleByTheme(darkTheme),
-                    () -> buildErrorContent(getContent(), "404", t("errorNotFoundTitle"), description, null, darkTheme)
-            );
+            buildErrorContent(getContent(), "404", t("errorNotFoundTitle"), description, null, darkTheme());
 
             return HttpServletResponse.SC_NOT_FOUND;
         }
@@ -152,13 +129,7 @@ public class InfrastructureErrorPanel {
 
             final String description = t("errorInternalText") + " " + t("errorReference") + " " + reference;
             final String details = isDeveloper() ? describe(throwable) : null;
-            final boolean darkTheme = darkTheme();
-
-            new PlayCircleAnimation(
-                    this,
-                    PlayCircleAnimation.getAnimationStyleByTheme(darkTheme),
-                    () -> buildErrorContent(getContent(), "500", t("errorInternalTitle"), description, details, darkTheme)
-            );
+            buildErrorContent(getContent(), "500", t("errorInternalTitle"), description, details, darkTheme());
 
             return HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
         }

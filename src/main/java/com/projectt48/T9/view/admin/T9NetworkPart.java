@@ -78,8 +78,8 @@ public final class T9NetworkPart extends Composite<VerticalLayout> {
     }
 
     private void refresh() {
-        state.setText(context.translate("T9PanelDetector") + " : "
-                + context.translate(NetworkChangeDetector.getInstance().isRunning() ? "T9PanelEngineRunning" : "T9PanelEngineStopped"));
+        state.setText(context.line("T9PanelDetector",
+                context.translate(NetworkChangeDetector.getInstance().isRunning() ? "T9PanelEngineRunning" : "T9PanelEngineStopped")));
     }
 
     private void detector(String action, Runnable gesture) {

@@ -1,6 +1,6 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Le lot 0 est fait, le 26 décembre 2026 : 1.2.4, puis 1.2.5. Les autres lots ne sont pas commencés. Base : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 et 1 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0. Les autres lots ne sont pas commencés. Base : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
 vaadinUi 3.3.3 est la dernière version et le pom l'utilise déjà : il n'y a aucune montée de version à faire. Le travail consiste à employer ce qu'elle apporte.
 
@@ -15,7 +15,7 @@ vaadinUi 3.3.3 est la dernière version et le pom l'utilise déjà : il n'y a au
 
 ### Ce qui était faux en 1.2.3
 
-D1 à D5 sont corrigés en 1.2.4 ; D6, D8 et D9 en 1.2.5. D7 est dans le lot 1.
+D1 à D5 sont corrigés en 1.2.4 ; D6, D8 et D9 en 1.2.5 ; D7 en 1.3.0.
 
 | # | Défaut | Où | |
 |---|---|---|---|
@@ -25,11 +25,13 @@ D1 à D5 sont corrigés en 1.2.4 ; D6, D8 et D9 en 1.2.5. D7 est dans le lot 1.
 | D4 | « Port en service » affiche le port configuré, pas celui qui écoute : 5080 affiché alors que T9 tournait sur 5095. | `T9DashboardPart`, `T9ServerPart` | vu, corrigé |
 | D5 | La version affichée est écrite en dur : 1.0.0. | `HomeView` | vu, corrigé |
 | D6 | `/register` et `/setting` ouvrent le tableau de bord, pas les pages qu'ils remplacent. | `T9DevCenter` | vu, corrigé |
-| D7 | La colonne des onglets, une fois repliée, est vide : elle n'affiche que des icônes et aucun onglet n'en a. | `AppPanelBase.java:84` | vu |
+| D7 | La colonne des onglets, une fois repliée, est vide : elle n'affiche que des icônes et aucun onglet n'en a. | `AppPanelBase` | vu, corrigé |
 | D8 | L'accueil et la page 404 n'ont pas de titre d'onglet de navigateur. | `HomeView`, `InfrastructureErrorPanel` | vu, corrigé |
 | D9 | Un formulaire est imbriqué dans un autre sur « Préférences DDNS », ce que HTML interdit. | `T9UserSettingsPart` | vu, corrigé |
 
 ### Ce qui a vieilli
+
+Constat fait en 1.2.3. Le lot 1 a réglé l'en-tête, les icônes, les identifiants, les mots de code, le mélange des langues, les libellés et l'accueil. Restent pour le lot 2 : les quinze onglets, le tableau de bord, la hauteur des tableaux et le suivi en direct.
 
 - **La console n'a pas d'en-tête.** Le menu Accueil / Console n'existe que sur l'accueil. La console et les écrans de compte de T10 n'ont pas de menu pour revenir à T9 ; la connexion n'a qu'un bouton « Retour à l'accueil ».
 - **Quinze onglets au même niveau**, sans icône ni regroupement. Un rechargement ramène toujours au tableau de bord et une page ne peut pas être mise en favori.
@@ -44,6 +46,8 @@ D1 à D5 sont corrigés en 1.2.4 ; D6, D8 et D9 en 1.2.5. D7 est dans le lot 1.
 - **L'accueil** montre un cube décoratif, après une animation plein écran. Son « code de la version » est une constante écrite dans le code, toujours à 1.
 
 ## Ce que vaadinUi 3.3.3 apporte et que T9 n'utilise pas
+
+Depuis la 1.3.0, T9 utilise `SiteHeader`, `SiteFooter`, `Tab` avec icône et `T48Theme.Density.COMPACT`.
 
 | Composant | Emploi dans T9 |
 |---|---|
@@ -87,6 +91,8 @@ Trois canaux proposés dans « Journaux » (`webSocketSend`, `fonctionPoolConnec
 
 ### 1. Un cadre commun
 
+Fait en 1.3.0 : `SiteFrame`. Le bouton clair / sombre n'apparaît que pour un compte connecté, car T10 garde ce choix dans ses préférences. La console n'est pas proposée à un compte qui n'a pas le droit de l'ouvrir.
+
 Le realm `T9` implémente `ViewHeaderFooterSupport` (T10-vaadin). Un seul endroit donne alors l'en-tête et le pied à la console, à la connexion, à l'inscription et aux centres de T10. L'accueil et les pages d'erreur prennent les mêmes composants. Le menu des comptes de T10 se place dans l'en-tête et son menu flottant est désactivé.
 
 La classe garde son nom et son `instance()`, comme `T9SettingsStep` : les changer créerait une autre instance ou redemanderait l'étape à tous les comptes.
@@ -116,9 +122,15 @@ Un `AdminPanel` par sujet, suivi en direct par `UpdateServiceListener`.
 
 ### 4. L'accueil
 
+Fait en 1.3.0. L'animation d'ouverture reste sur l'accueil seulement.
+
+Les versions ont leur page, « Versions et bibliothèques » (`/dependencies`), sur le modèle de celle de HiF : publique, ouverte depuis le pied de page. `Dependencies` lit les versions sur le T9 qui tourne, et `DependenciesTest` compare la liste à `pom.xml`.
+
 Il est public : il dit que T9 tourne, sa vraie version, et mène à la connexion. Il ne montre ni adresse IP ni domaine. L'animation plein écran disparaît des pages d'erreur.
 
 ### 5. Des textes justes dans les deux langues
+
+Fait en 1.3.0, vérifié par `TextsTest`. Restent écrits en français dans le code : des messages d'erreur, les détails de l'audit et les commentaires de révision, qui sont enregistrés tels quels.
 
 Les états, les modes, les fréquences et les fournisseurs passent par `T9_fr` et `T9_en`. Une petite classe pose les libellés des composants vaadinUi, une fois pour toutes. Un test vérifie que les fichiers ont les mêmes clés et que chaque valeur d'énumération affichée a la sienne.
 
@@ -129,19 +141,21 @@ Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
 | Lot | Version | Contenu | Fini quand |
 |---|---|---|---|
 | 0. Corrections | 1.2.4, puis 1.2.5 | D1 à D6, D8, D9, F1, F2, effacement d'un compte, canaux morts, `prod.bundle` | fait |
-| 1. Cadre et textes | 1.3.0 | en-tête et pied, densité compacte, icônes (D7), textes et traductions, noms des utilisateurs | aucun mot de code ni texte de l'autre langue à l'écran |
+| 1. Cadre et textes | 1.3.0 | en-tête et pied, densité compacte, icônes (D7), textes et traductions, noms des utilisateurs | fait |
 | 2. Console | 1.4.0 | huit entrées avec adresse, vue d'ensemble, `SpecSheet`, tableaux à la bonne hauteur, recherche, suivi en direct | chaque page se recharge sur elle-même ; vérifiée à 375, 1024 et 1440 px, en clair et en sombre |
 | 3. Fonctions DDNS | 1.5.0 | F3, F4, F5 (compteur), F6, F11, ajout d'un domaine par étapes | une entrée `DESYNC` se répare depuis sa ligne |
 | 4. Exploitation | 1.6.0 | F8, F9, F10, F12, alerte sortante (F5) | une sauvegarde se télécharge et les anciennes s'effacent seules |
 | 5. Espace du titulaire | 1.7.0 | F7, puis F13 | selon la décision 1 |
 
-Le lot 1 est le suivant.
+Le lot 2 est le suivant.
 
 ## Points d'attention
 
-- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses, icônes, densité) est à reporter là-bas ; le reste va dans `view/admin`.
+- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0) est à reporter là-bas ; le reste va dans `view/admin`.
 - **`prod.bundle` suit la version de Vaadin.** Régénéré en 1.2.5 pour la 25.4.1. Après une montée de version, il faut le régénérer, sinon chaque construction de production recompile l'interface.
 - **vaadinUi peut rester en 3.3.3** pour tous les lots. Deux ajouts l'amélioreraient, sans être nécessaires : un écouteur de sélection sur `TabLayout` et une hauteur automatique sur `GridTable`.
+- **Défauts de vaadinUi 3.3.3, transmis à sa session le 26 décembre 2026.** Contournés dans T9, à retirer une fois corrigés : le menu des comptes agrandit l'en-tête sous 992 px (`SiteFrame` fixe la hauteur), les cartes dépassent de 2 px (`DependenciesView` ajoute une marge), un badge seul s'étire (`HomeView` le met dans un bloc). Visibles d'ici là : l'ombre sous l'en-tête en mode compact, les libellés d'onglet sur deux lignes centrés, « Show password » en anglais.
+- **`Details` n'est pas dans `prod.bundle`.** Depuis la page des versions, chaque construction de production recompile donc l'interface. vaadinUi doit combler cette limite ; `prod.bundle` n'est pas régénéré d'ici là.
 - **Tester sans risque** : `ProgramData` et `T9_DATA_DIR` vers un dossier jetable, port en argument, entrées DNS décochées. Rien ne part alors vers Cloudflare.
 
 ## Prism v2

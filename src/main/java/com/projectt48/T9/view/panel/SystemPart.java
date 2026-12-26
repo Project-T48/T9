@@ -40,7 +40,7 @@ public final class SystemPart extends Composite<VerticalLayout> {
         line("CsSystemOs", System.getProperty("os.name") + " " + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")");
         line("CsSystemPid", ProcessHandle.current().pid());
         line("CsSystemUptime", uptime(Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime())));
-        line("CsSystemHeap", heap.getUsed() / MB + " / " + (heap.getMax() < 0 ? "—" : heap.getMax() / MB) + " MB");
+        line("CsSystemHeap", heap.getUsed() / MB + " / " + (heap.getMax() < 0 ? "—" : heap.getMax() / MB) + " " + context.translate("CsSystemMegabytes"));
         line("CsSystemThreads", ManagementFactory.getThreadMXBean().getThreadCount());
         line("CsSystemProcessors", Runtime.getRuntime().availableProcessors());
         line("CsSystemConfigRoot", context.store().root());
@@ -74,8 +74,8 @@ public final class SystemPart extends Composite<VerticalLayout> {
         form.add(rules.createRuleLabelLeft(context.translate(key)), rules.createBoldSpan(String.valueOf(value)));
     }
 
-    private static String uptime(Duration duration) {
-        return duration.toDays() + " j " + String.format("%02d:%02d:%02d",
+    private String uptime(Duration duration) {
+        return duration.toDays() + " " + context.translate("CsSystemDays") + " " + String.format("%02d:%02d:%02d",
                 duration.toHoursPart(), duration.toMinutesPart(), duration.toSecondsPart());
     }
 }

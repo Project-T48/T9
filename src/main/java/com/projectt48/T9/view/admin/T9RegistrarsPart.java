@@ -37,15 +37,14 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
     private record ConfRow(RegisterNormalised registrar, String idConf, String domain, String zone, int dnsCount) {
     }
 
-    private static final String DELETE_WORD = "DELETE";
-
     private final PanelContext context;
     private final CloudflareConfigService cloudflare = new CloudflareConfigService();
     private final Select<String> user = new Select<>();
-    private final GridTable<ConfRow> grid = new GridTable<>();
+    private final GridTable<ConfRow> grid;
 
     public T9RegistrarsPart(PanelContext context) {
         this.context = context;
+        this.grid = context.table();
         getContent().setPadding(false);
 
         grid.addDynamicColumn(context.translate("T9PanelColRegistrar"), row -> row.registrar().getValue().getName());
@@ -70,9 +69,7 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
         form.add(grid);
         getContent().add(form);
 
-        final List<String> users = T9UserSelect.users(context);
-        user.setItems(users);
-        if (!users.isEmpty()) user.setValue(users.getFirst());
+        T9Names.fill(context, user);
     }
 
     private void refresh() {
@@ -108,7 +105,7 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
         }
         actions.add(PanelDialogs.button(context.translate("T9PanelDeleteConfiguration"), () ->
                 PanelDialogs.confirmTyped(context, context.translate("formDeleteTitle") + " " + row.domain(),
-                        row.registrar().getValue().getName() + " — " + row.idConf(), DELETE_WORD, () -> delete(row))));
+                        row.registrar().getValue().getName() + " — " + T9Names.user(user.getValue()), context.translate("WordDelete"), () -> delete(row))));
         return actions;
     }
 
@@ -130,8 +127,7 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
                     popup.close();
                     refresh();
                 }
-                case ALREADY_EXISTS -> PanelDialogs.notify(context.translate("otherSnackbarConfExitPart0") + result.idConf()
-                        + "\" " + context.translate("otherSnackbarConfExitPart1"), false);
+                case ALREADY_EXISTS -> PanelDialogs.notify(context.translate("otherSnackbarConfExists"), false);
                 case INVALID_CREDENTIALS -> PanelDialogs.notify(context.translate("otherSnackbarErrorIdentifier"), false);
                 default -> PanelDialogs.notify(context.translate("otherSnackbarErrorCritical"), false);
             }

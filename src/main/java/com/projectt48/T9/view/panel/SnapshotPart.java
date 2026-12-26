@@ -29,11 +29,12 @@ import java.util.List;
 public final class SnapshotPart extends Composite<VerticalLayout> {
 
     private final PanelContext context;
-    private final GridTable<Path> saved = new GridTable<>();
+    private final GridTable<Path> saved;
     private final TextArea imported = new TextArea();
 
     public SnapshotPart(PanelContext context) {
         this.context = context;
+        this.saved = context.table();
         getContent().setPadding(false);
 
         saved.addDynamicColumn(context.translate("CsColFile"), path -> path.getFileName().toString());
@@ -83,13 +84,13 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
     private void preview(String xml) {
         context.attempt(() -> {
             final List<SectionDiff> diffs = context.snapshots().preview(xml);
-            final GridTable<SectionDiff> grid = new GridTable<>();
-            grid.addDynamicColumn(context.translate("CsSection"), SectionDiff::id);
-            grid.addDynamicColumn(context.translate("CsColKind"), diff -> diff.kind().name());
-            grid.addDynamicColumn(context.translate("CsColMode"), diff -> diff.mode() == null ? "—" : diff.mode().name());
+            final GridTable<SectionDiff> grid = context.table();
+            grid.addDynamicColumn(context.translate("CsSection"), diff -> context.name(diff.id()));
+            grid.addDynamicColumn(context.translate("CsColKind"), diff -> context.label(diff.kind()));
+            grid.addDynamicColumn(context.translate("CsColMode"), diff -> diff.mode() == null ? "—" : context.label(diff.mode()));
             grid.addDynamicColumn(context.translate("CsColError"), SectionDiff::error);
             grid.addComponentColumn(context.translate("CsColActions"), diff -> PanelDialogs.button(context.translate("CsView"),
-                    () -> PanelDialogs.showCompare(context, diff.id(),
+                    () -> PanelDialogs.showCompare(context, context.name(diff.id()),
                             context.translate("CsCurrent"), diff.currentXml(), context.translate("CsIncoming"), diff.incomingXml())));
             grid.setItems(diffs);
             PanelDialogs.open(context, context.translate("CsPreview"), grid);

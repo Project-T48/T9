@@ -58,9 +58,7 @@ public final class T9DnsEntriesPart extends Composite<VerticalLayout> {
         form.add(gridHolder);
         getContent().add(form);
 
-        final List<String> users = T9UserSelect.users(context);
-        user.setItems(users);
-        if (!users.isEmpty()) user.setValue(users.getFirst());
+        T9Names.fill(context, user);
     }
 
     private void refresh() {
@@ -71,6 +69,6 @@ public final class T9DnsEntriesPart extends Composite<VerticalLayout> {
 
     private String domainLabel(String idConf) {
         final DnsList list = user.isEmpty() ? null : getAllConfigurationDNS(user.getValue(), idConf);
-        return (list == null || list.getNameDomain().isEmpty() ? idConf : list.getNameDomain()) + " (" + idConf + ")";
+        return list == null || list.getNameDomain().isEmpty() ? idConf : list.getNameDomain();
     }
 }

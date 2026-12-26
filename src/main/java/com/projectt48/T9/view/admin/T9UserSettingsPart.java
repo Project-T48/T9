@@ -25,7 +25,6 @@ import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.function.SerializableBiConsumer;
 
-import java.util.List;
 import com.vaadin.flow.component.UIDetachedException;
 
 import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
@@ -55,9 +54,7 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         // à côté et non dedans : les réglages sont un formulaire, et HTML n'en admet pas un dans un autre
         getContent().add(form, body);
 
-        final List<String> users = T9UserSelect.users(context);
-        user.setItems(users);
-        if (!users.isEmpty()) user.setValue(users.getFirst());
+        T9Names.fill(context, user);
     }
 
     private void render() {
@@ -73,9 +70,9 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         final TextField ipV6 = readOnly(context.translate("settingSearchIPv6"));
         fetchPublicIp(idUser, ipV4, ipV6);
 
-        final Select<ProviderIpV4> providerV4 = select(ProviderIpV4.values(), ProviderIpV4::getFriendlyName);
+        final Select<ProviderIpV4> providerV4 = select(ProviderIpV4.values(), context::label);
         bind(idUser, "ipV4", providerV4, setting.getIpV4(), Setting::setIpV4);
-        final Select<ProviderIpV6> providerV6 = select(ProviderIpV6.values(), ProviderIpV6::getFriendlyName);
+        final Select<ProviderIpV6> providerV6 = select(ProviderIpV6.values(), context::label);
         bind(idUser, "ipV6", providerV6, setting.getIpV6(), Setting::setIpV6);
 
         form.add(rules.createBoldSpan(context.translate("settingTitlePartIp")));
@@ -89,7 +86,7 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         // --- mises à jour
         final Checkbox firstRun = new Checkbox();
         bind(idUser, "firstRunRunning", firstRun, setting.isFirstRunRunning(), Setting::setFirstRunRunning);
-        final Select<UpdateFrequency> frequency = select(UpdateFrequency.values(), value -> value.getName() + " (" + value.getDelayFriendlyName() + ")");
+        final Select<UpdateFrequency> frequency = select(UpdateFrequency.values(), context::label);
         bind(idUser, "updateFrequency", frequency, setting.getUpdateFrequency(), (target, value) -> {
             target.setUpdateFrequency(value);
             getInstanceUpdateService().updateDelay(idUser, value.getDelay());
@@ -102,7 +99,7 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         // --- registrars
         final Checkbox permitCreate = new Checkbox();
         bind(idUser, "permitCreateEntry", permitCreate, setting.isPermitCreateEntry(), Setting::setPermitCreateEntry);
-        final Select<IpSupport> ipType = select(IpSupport.values(), IpSupport::getFriendlyName);
+        final Select<IpSupport> ipType = select(IpSupport.values(), context::label);
         bind(idUser, "ipTypeVerify", ipType, setting.getIpTypeVerify(), Setting::setIpTypeVerify);
 
         form.add(rules.createRuleGuideLine(), rules.createBoldSpan(context.translate("settingTitlePartRegister")),

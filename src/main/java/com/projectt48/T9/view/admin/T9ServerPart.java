@@ -57,9 +57,9 @@ public final class T9ServerPart extends Composite<VerticalLayout> {
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
         form.add(rules.createTitle(context.translate("T9PanelServer")),
-                rules.createRuleLabelLeft(context.translate("T9PanelActivePort") + " : " + InternalSettingService.listeningPortText()));
+                rules.createRuleLabelLeft(context.line("T9PanelActivePort", InternalSettingService.listeningPortText())));
         pending.ifPresent(value -> form.add(rules.createRuleLabelGuidelineGrey(
-                context.translate("CsBannerPending") + " server — " + context.translate("T9PanelPort") + " " + value.portServer())));
+                context.translate("T9PanelNextStart") + " " + context.translate("T9PanelPort") + " " + value.portServer())));
 
         final Button save = new Button(context.translate("T9PanelSave"), event -> save());
         form.add(new IntegerFieldRow(context.translate("T9PanelPort"), context.translate("T9PanelPortHelp"), port).setLabelPosition(LabelPosition.ASIDE),
@@ -81,8 +81,8 @@ public final class T9ServerPart extends Composite<VerticalLayout> {
             form.add(Callout.builder(Tone.INFO, context.translate("T9PanelSystemServiceDisabled")).build());
             return;
         }
-        form.add(rules.createRuleLabelLeft(context.translate("T9PanelSystemServiceDirectory") + " : " + ServiceInstaller.directory()
-                + (ServiceInstaller.windows() ? " — " + ServiceInstaller.WINSW_EXE : "")));
+        form.add(rules.createRuleLabelLeft(context.line("T9PanelSystemServiceDirectory", ServiceInstaller.directory()
+                + (ServiceInstaller.windows() ? " — " + ServiceInstaller.WINSW_EXE : ""))));
         form.createMultiColumnRow(
                 PanelDialogs.action(context.translate("T9PanelServiceStatus"), ButtonClass.buttonGrey, () -> context.attempt(() ->
                         showResult("T9PanelServiceStatus", ServiceInstaller.status()))),
@@ -93,14 +93,14 @@ public final class T9ServerPart extends Composite<VerticalLayout> {
                 })),
                 PanelDialogs.action(context.translate("T9PanelServiceInstall"), ButtonClass.buttonGreen, () ->
                         PanelDialogs.confirmTyped(context, context.translate("T9PanelServiceInstall"),
-                                context.translate("T9PanelServiceInstallConfirm"), "INSTALL", () -> {
+                                context.translate("T9PanelServiceInstallConfirm"), context.translate("WordInstall"), () -> {
                                     final ServiceInstaller.CommandResult result = ServiceInstaller.install();
                                     context.audit("service.install", "system", "code " + result.exitCode());
                                     showResult("T9PanelServiceInstall", result);
                                 })),
                 PanelDialogs.action(context.translate("T9PanelServiceUninstall"), ButtonClass.buttonRed, () ->
                         PanelDialogs.confirmTyped(context, context.translate("T9PanelServiceUninstall"),
-                                context.translate("T9PanelServiceUninstallConfirm"), "UNINSTALL", () -> {
+                                context.translate("T9PanelServiceUninstallConfirm"), context.translate("WordUninstall"), () -> {
                                     final ServiceInstaller.CommandResult result = ServiceInstaller.uninstall();
                                     context.audit("service.uninstall", "system", "code " + result.exitCode());
                                     showResult("T9PanelServiceUninstall", result);
