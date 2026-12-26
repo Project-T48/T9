@@ -17,6 +17,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
@@ -121,6 +122,26 @@ public class DbParam {
                     + " COMPRESSION DEFLATE CIPHER AES PASSWORD " + literal(backupPassword()));
         }
         new AccountDataBase();
+        new AlertDataBase();
+    }
+
+    /**
+     * Relit une sauvegarde en entier dans une base en mémoire, oubliée aussitôt : {@link #restoreFrom} vide la
+     * vraie avant de lire le fichier, et n'aurait plus rien à rendre devant un fichier abîmé.
+     *
+     * @throws SQLException si elle ne se relit pas, ou si elle ne contient aucune table
+     */
+    public static void checkBackup(Path file) throws SQLException {
+        try (Connection memory = DriverManager.getConnection("jdbc:h2:mem:", USER, ""); Statement statement = memory.createStatement()) {
+            statement.execute("RUNSCRIPT FROM " + literal(file.toAbsolutePath().toString())
+                    + " COMPRESSION DEFLATE CIPHER AES PASSWORD " + literal(backupPassword()));
+            try (ResultSet tables = statement.executeQuery("SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC'")) {
+                if (!tables.next()) throw new SQLException("sauvegarde sans aucune table");
+            }
+        } catch (RuntimeException e) {
+            // H2 en lève aussi devant un fichier qui n'est pas de lui
+            throw new SQLException(e.getMessage(), e);
+        }
     }
 
     public static Connection getConnection() throws SQLException {

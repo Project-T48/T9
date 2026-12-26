@@ -214,6 +214,30 @@ public class ConfigStoreTest {
     }
 
     @Test
+    public void aReceivedSnapshotJoinsTheOthersAndLeavesOnRequest() throws IOException {
+        final SnapshotService snapshots = new SnapshotService(store, "T9", root.resolve("snapshots"));
+        store.activate(SECTION, new Setting("https://a/", 9000, Kind.alpha), ApplyMode.HOT, "a", "");
+        final String exported = snapshots.exportXml("a");
+        store.activate(SECTION, new Setting("https://b/", 9001, Kind.beta), ApplyMode.HOT, "a", "");
+
+        final Path first = snapshots.importXml(exported, "b");
+        final Path second = snapshots.importXml(exported, "b");
+
+        assertEquals(List.of(second, first), snapshots.list(), "deux dans la même seconde : aucun n'écrase l'autre");
+        assertEquals(9001, store.active(SECTION).port(), "importer ne restaure rien");
+        assertEquals(exported, snapshots.read(first));
+        assertThrows(ConfigStoreException.class, () -> snapshots.importXml("<pas><un/>", "b"));
+        assertThrows(ConfigStoreException.class, () -> snapshots.importXml(exported.replace("T9", "HiF"), "b"));
+
+        snapshots.delete(first, "b");
+        assertEquals(List.of(second), snapshots.list());
+        assertThrows(ConfigStoreException.class, () -> snapshots.delete(first, "b"));
+        final Path elsewhere = Files.writeString(root.resolve("snapshot-x.xml"), "x");
+        assertThrows(ConfigStoreException.class, () -> snapshots.delete(elsewhere, "b"));
+        assertTrue(Files.exists(elsewhere));
+    }
+
+    @Test
     public void snapshotPreviewAndRestore() {
         final SnapshotService snapshots = new SnapshotService(store, "T9", root.resolve("snapshots"));
         store.activate(SECTION, new Setting("https://a/<&>", 1000, Kind.alpha), ApplyMode.HOT, "a", "");

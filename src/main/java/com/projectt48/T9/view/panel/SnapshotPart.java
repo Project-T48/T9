@@ -5,23 +5,27 @@ package com.projectt48.T9.view.panel;
 
 import com.projectt48.T9.configstore.ApplyMode;
 import com.projectt48.T9.configstore.SectionDiff;
+import com.projectt48.T9.configstore.SnapshotService;
 import com.projectt48.vaadinUi.components.feedback.EmptyState;
 import com.projectt48.vaadinUi.components.form.ButtonClass;
 import com.projectt48.vaadinUi.components.form.FormComponent;
-import com.projectt48.vaadinUi.components.form.row.TextAreaRow;
+import com.projectt48.vaadinUi.components.form.row.ImportRow;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
 import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.TextArea;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Instantanés de la configuration : export sur le serveur, lecture, aperçu des différences,
- * restauration — depuis un instantané enregistré ou un XML collé.
+ * Instantanés de la configuration : export sur le serveur, lecture, aperçu des différences, restauration,
+ * téléchargement et suppression. Un fichier déposé rejoint la liste sans rien restaurer.
  *
  * <p>Toute restauration exporte d'abord l'état courant : elle se défait en restaurant l'instantané
  * {@code before-restore} qu'elle laisse.
@@ -30,7 +34,6 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
 
     private final PanelContext context;
     private final GridTable<Path> saved;
-    private final TextArea imported = new TextArea();
 
     public SnapshotPart(PanelContext context) {
         this.context = context;
@@ -41,20 +44,20 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
         saved.addComponentColumn(context.translate("CsColActions"), this::actions);
         saved.setEmptyState(EmptyState.builder(context.translate("CsSnapshotEmpty")).compact(true).build());
 
-        imported.setWidthFull();
-        imported.setMinHeight("10em");
-
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
         form.add(rules.createTitle(context.translate("CsSnapshotTitle")),
                 PanelDialogs.action(context.translate("CsSnapshotExport"), ButtonClass.buttonGreen, this::export),
                 rules.createRuleLabelLeft(context.translate("CsSnapshotSaved") + " — " + context.snapshots().directory()),
                 saved,
-                rules.createRuleGuideLine(),
-                new TextAreaRow(context.translate("CsSnapshotImport"), context.translate("CsSnapshotImportHelp"), imported));
-        form.createMultiColumnRow(
-                PanelDialogs.action(context.translate("CsPreview"), ButtonClass.buttonBlue, () -> preview(imported.getValue())),
-                PanelDialogs.action(context.translate("CsRestore"), ButtonClass.buttonRed, () -> restore(imported.getValue())));
+                ImportRow.builder(new String[]{".xml"}, this::importSnapshot)
+                        .label(context.translate("CsSnapshotImport"))
+                        .icon(PanelDialogs.uploadIcon())
+                        .confirm(context.translate("CsSnapshotImport"), context.translate("CsSnapshotImportConfirm"),
+                                context.translate("CsConfirm"), context.translate("CsCancel"))
+                        .messages(context.translate("CsSnapshotImported"), context.translate("CsActionFailed") + " —",
+                                context.translate("CsFileRejected"))
+                        .build());
         getContent().add(form);
         refresh();
     }
@@ -71,14 +74,34 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
         });
     }
 
+    private void importSnapshot(File received, String name) {
+        try {
+            context.snapshots().importXml(Files.readString(received.toPath(), StandardCharsets.UTF_8), context.currentActor());
+        } catch (IOException e) {
+            throw new IllegalStateException(name + " : " + e.getMessage(), e);
+        }
+        refresh();
+    }
+
     private HorizontalLayout actions(Path file) {
+        // le téléchargement se fait hors de l'écran, sans session d'où tirer l'utilisateur
+        final String actor = context.currentActor();
+        final SnapshotService snapshots = context.snapshots();
         return new HorizontalLayout(
                 PanelDialogs.button(context.translate("CsView"), () -> context.attempt(() ->
                         PanelDialogs.showText(context, file.getFileName().toString(), context.snapshots().read(file)))),
                 PanelDialogs.button(context.translate("CsPreview"), () -> context.attempt(() ->
                         preview(context.snapshots().read(file)))),
                 PanelDialogs.button(context.translate("CsRestore"), () -> context.attempt(() ->
-                        restore(context.snapshots().read(file)))));
+                        restore(context.snapshots().read(file)))),
+                PanelDownload.button(context.translate("CsDownload"), file.getFileName().toString(), "application/xml",
+                        () -> snapshots.download(file, actor).getBytes(StandardCharsets.UTF_8)),
+                PanelDialogs.button(context.translate("CsDelete"), () -> PanelDialogs.confirm(context, context.translate("CsDelete"),
+                        context.translate("CsDeleteFileConfirm").formatted(file.getFileName()), () -> {
+                            context.snapshots().delete(file, context.currentActor());
+                            PanelDialogs.notify(context.translate("CsDeleted") + " " + file.getFileName(), true);
+                            refresh();
+                        })));
     }
 
     private void preview(String xml) {

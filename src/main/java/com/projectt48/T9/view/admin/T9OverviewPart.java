@@ -11,6 +11,8 @@ import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.records.Countdown;
 import com.projectt48.T9.records.DnsSummary;
 import com.projectt48.T9.records.ServiceUser;
+import com.projectt48.T9.service.AlertService;
+import com.projectt48.T9.service.BackupScheduler;
 import com.projectt48.T9.service.DnsConfigurationService;
 import com.projectt48.T9.service.HistoryService;
 import com.projectt48.T9.service.InternalSettingService;
@@ -238,6 +240,18 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
         if (!NetworkChangeDetector.getInstance().isRunning()) {
             panel.add(link("T9PanelOverviewDetectorStopped", "T9PanelOverviewDetectorStoppedHelp", T9Page.network));
         }
+
+        if (!BackupScheduler.setting().enabled()) {
+            panel.add(link("T9PanelOverviewNoBackup", "T9PanelOverviewNoBackupHelp", T9Page.backups));
+        } else {
+            BackupScheduler.failure().ifPresent(reason -> panel.add(AdminPanelItem.link(
+                    context.translate("T9PanelOverviewBackupFailed"), reason, T9Page.backups.address())));
+        }
+
+        // une alerte perdue laisserait croire que tout va bien
+        AlertService.lastDelivery().filter(delivery -> !delivery.accepted()).ifPresent(delivery -> panel.add(AdminPanelItem.link(
+                context.translate("T9PanelOverviewAlertLost"), PanelContext.formatTime(delivery.at()) + " — " + delivery.detail(),
+                T9Page.alerts.address())));
 
         return panel.size() == 0
                 ? panel.setStatus(context.translate("T9PanelOverviewNothing"), Tone.SUCCESS)

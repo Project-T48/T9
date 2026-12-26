@@ -2,6 +2,7 @@ package com.projectt48.T9.context;
 
 import com.projectt48.T9.db.DbParam;
 import com.projectt48.T9.enums.LogChannel;
+import com.projectt48.T9.service.BackupScheduler;
 import com.projectt48.T9.service.InternalSettingService;
 import com.projectt48.T9.service.NetworkChangeDetector;
 import com.projectt48.T9.service.T9ConfigStore;
@@ -34,6 +35,8 @@ public class StartupListener implements ServletContextListener {
             NetworkChangeDetector.getInstance().start();
             LogAPI.info(LogChannel.globalLog.getValue(), "détecteur de réseau démarré avec le serveur");
         }
+        // toujours en marche : la section backup dit chaque minute s'il y a une sauvegarde à faire
+        BackupScheduler.start();
     }
 
     @Override
@@ -50,6 +53,7 @@ public class StartupListener implements ServletContextListener {
      * lui, n'était jamais créé.
      */
     static void stopBackgroundServices() {
+        BackupScheduler.stop();
         NetworkChangeDetector.getInstance().stop();
         getInstanceUpdateService().stop();
         DbParam.stopH2Console();

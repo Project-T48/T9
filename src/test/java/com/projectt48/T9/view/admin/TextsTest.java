@@ -12,7 +12,9 @@ import com.projectt48.T9.enums.ProviderIpV6;
 import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.enums.UpdateFrequency;
 import com.projectt48.T9.functions.Dependencies;
+import com.projectt48.T9.service.BackupService;
 import com.projectt48.T9.service.T9ConfigStore;
+import com.projectt48.T9.view.panel.PanelPeriod;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -60,7 +62,7 @@ class TextsTest {
     void everyDisplayedValueHasAText() {
         final Set<String> expected = Stream.<Enum<?>[]>of(SyncState.values(), UpdateFrequency.values(), IpSupport.values(),
                         ProviderIpV4.values(), ProviderIpV6.values(), UserServiceStatus.values(), ApplyMode.values(),
-                        RevisionStatus.values(), SectionDiff.Kind.values())
+                        RevisionStatus.values(), SectionDiff.Kind.values(), PanelPeriod.values(), BackupService.Origin.values())
                 .flatMap(Stream::of)
                 .map(I18n::labelKey)
                 .collect(Collectors.toCollection(TreeSet::new));
@@ -70,7 +72,8 @@ class TextsTest {
     @Test
     void everySectionAndEveryWordOfTheAuditHasAName() {
         final Set<String> sections = Stream.<ConfigSection<?>>of(T9ConfigStore.SERVER, T9ConfigStore.DDNS_ENGINE,
-                        T9ConfigStore.NETWORK_DETECTOR, T9ConfigStore.IP_PROVIDERS, T9ConfigStore.H2_CONSOLE)
+                        T9ConfigStore.NETWORK_DETECTOR, T9ConfigStore.IP_PROVIDERS, T9ConfigStore.H2_CONSOLE,
+                        T9ConfigStore.BACKUP)
                 .map(ConfigSection::id)
                 .collect(Collectors.toSet());
         assertTrue(T9Names.WORDS.containsAll(sections), sections + " dans " + T9Names.WORDS);
@@ -104,7 +107,7 @@ class TextsTest {
     @Test
     void everyAuditActionHasAText() throws IOException {
         final String code = code();
-        final Set<String> actions = found(code, "\"((?:app|config|ddns|dns|h2|registrar|service|snapshot)(?:\\.[a-zA-Z]+)+)\"");
+        final Set<String> actions = found(code, "\"((?:alert|app|config|ddns|dns|h2|registrar|service|snapshot)(?:\\.[a-zA-Z]+)+)\"");
         actions.addAll(found(code, "bind\\(idUser, \"(\\w+)\"").stream().map(name -> "ddns.setting." + name).toList());
         assertTrue(actions.size() > 30, "le relevé des actions ne trouve presque rien : " + actions);
         assertPresent(actions.stream().map(action -> "Audit_" + action).collect(Collectors.toSet()));

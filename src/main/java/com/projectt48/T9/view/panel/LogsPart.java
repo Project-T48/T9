@@ -22,14 +22,20 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextField;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.logging.Level;
+import java.util.stream.Stream;
 
 /**
- * Les journaux logFacility de l'application : un canal, un niveau minimal, un mot-clé ; les
- * {@value #MAX_ENTRIES} entrées les plus récentes.
+ * Les journaux logFacility de l'application : un canal, une période, un niveau minimal, un mot-clé. L'écran
+ * montre les {@value #MAX_ENTRIES} entrées les plus récentes, l'export les remet toutes.
  */
 public final class LogsPart extends Composite<VerticalLayout> {
 
@@ -38,9 +44,12 @@ public final class LogsPart extends Composite<VerticalLayout> {
 
     private final PanelContext context;
     private final Select<String> channel = new Select<>();
+    private final Select<PanelPeriod> period = new Select<>();
     private final Select<String> level = new Select<>();
     private final TextField keyword = new TextField();
     private final GridTable<LogPayload> grid;
+    // lu par le téléchargement, hors du fil de l'écran
+    private volatile List<LogPayload> found = List.of();
 
     public LogsPart(PanelContext context) {
         this.context = context;
@@ -50,11 +59,14 @@ public final class LogsPart extends Composite<VerticalLayout> {
 
         channel.setItems(context.logChannels());
         if (!context.logChannels().isEmpty()) channel.setValue(context.logChannels().getFirst());
+        period.setItems(PanelPeriod.values());
+        period.setItemLabelGenerator(context::label);
+        period.setValue(PanelPeriod.ALL);
         level.setItems(ALL, Level.INFO.getName(), Level.WARNING.getName(), Level.SEVERE.getName());
         level.setItemLabelGenerator(this::levelText);
         level.setValue(Level.WARNING.getName());
 
-        grid.addDynamicColumn(context.translate("CsColDate"), LogPayload::timestamp);
+        grid.addDynamicColumn(context.translate("CsColDate"), LogsPart::date);
         grid.addComponentColumn(context.translate("CsColLevel"),
                 payload -> new StatusBadge(levelText(payload.level()), toneOf(payload.level())));
         grid.addDynamicColumn(context.translate("CsColClass"), LogPayload::className);
@@ -68,9 +80,12 @@ public final class LogsPart extends Composite<VerticalLayout> {
         if (context.logChannels().size() > 1) {
             form.add(new SelectRow<>(context.translate("CsLogsChannel"), context.translate("CsLogsChannelHelp"), channel));
         }
-        form.add(new SelectRow<>(context.translate("CsLogsLevel"), context.translate("CsLogsLevelHelp"), level),
+        final List<String> header = Stream.of("CsColDate", "CsColLevel", "CsColClass", "CsColMessage").map(context::translate).toList();
+        form.add(new SelectRow<>(context.translate("CsPeriod"), context.translate("CsLogsPeriodHelp").formatted(MAX_ENTRIES), period),
+                new SelectRow<>(context.translate("CsLogsLevel"), context.translate("CsLogsLevelHelp"), level),
                 new TextFieldRow(context.translate("CsLogsKeyword"), context.translate("CsLogsKeywordHelp"), keyword),
                 new ButtonRow(ButtonClass.buttonBlue, refresh),
+                PanelDownload.csv(context, "logs", () -> CsvText.of(header, found.stream().map(LogsPart::cells).toList())),
                 grid);
         getContent().add(form);
         refresh();
@@ -79,16 +94,42 @@ public final class LogsPart extends Composite<VerticalLayout> {
     private void refresh() {
         context.attempt(() -> {
             if (channel.isEmpty()) {
-                grid.setItems(List.of());
+                found = List.of();
+                grid.setItems(found);
                 return;
             }
             final Level minimum = ALL.equals(level.getValue()) ? null : Level.parse(level.getValue());
             final String word = keyword.getValue() == null || keyword.getValue().isBlank() ? null : keyword.getValue().trim();
             final List<LogPayload> read = LogAPI.getLogs(channel.getValue(), minimum, word);
+            final LocalDate today = LocalDate.now();
             final List<LogPayload> logs = new ArrayList<>(read == null ? List.of() : read);
+            logs.removeIf(payload -> !period.getValue().includes(day(payload).orElse(today), today));
             Collections.reverse(logs);
-            grid.setItems(logs.size() > MAX_ENTRIES ? logs.subList(0, MAX_ENTRIES) : logs);
+            found = List.copyOf(logs);
+            grid.setItems(found.size() > MAX_ENTRIES ? found.subList(0, MAX_ENTRIES) : found);
         });
+    }
+
+    private static List<String> cells(LogPayload payload) {
+        return Stream.of(date(payload), payload.level(), payload.className(), payload.message()).map(cell -> cell == null ? "" : cell).toList();
+    }
+
+    /** L'heure locale, comme partout dans la console : le journal la garde en temps universel. */
+    private static String date(LogPayload payload) {
+        return instant(payload).map(instant -> PanelContext.formatTime(instant.toEpochMilli())).orElse(payload.timestamp());
+    }
+
+    /** Vide pour une date illisible : l'entrée se montre alors quelle que soit la période. */
+    private static Optional<LocalDate> day(LogPayload payload) {
+        return instant(payload).map(instant -> LocalDate.ofInstant(instant, ZoneId.systemDefault()));
+    }
+
+    private static Optional<Instant> instant(LogPayload payload) {
+        try {
+            return payload.timestamp() == null ? Optional.empty() : Optional.of(Instant.parse(payload.timestamp()));
+        } catch (DateTimeParseException odd) {
+            return Optional.empty();
+        }
     }
 
     /** Les niveaux que l'écran propose ont un texte ; un autre s'affiche tel quel. */

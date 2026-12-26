@@ -74,6 +74,7 @@ public final class InstantUpdate {
         if (isNews(before, entry.getInternalData().getSyncState(), result.changed())) {
             HistoryService.entryChanged(idUser, entry, result.detail());
         }
+        AlertService.entryChanged(idConf, entry, before, result.detail());
         onChange.accept(entry);
     }
 
@@ -82,7 +83,7 @@ public final class InstantUpdate {
         return changed || before != after && (isFailing(before) || isFailing(after));
     }
 
-    private static boolean isFailing(SyncState state) {
+    static boolean isFailing(SyncState state) {
         return state == SyncState.ERROR || state == SyncState.DESYNC;
     }
 

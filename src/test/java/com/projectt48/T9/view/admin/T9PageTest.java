@@ -18,8 +18,9 @@ class T9PageTest {
     private static final List<String> ADDRESSES = List.of("t9Dev", "t9Dev/domaines", "t9Dev/domaines/entrees-dns",
             "t9Dev/domaines/historique",
             "t9Dev/comptes", "t9Dev/comptes/preferences", "t9Dev/moteur", "t9Dev/reseau", "t9Dev/base-de-donnees",
+            "t9Dev/base-de-donnees/sauvegardes",
             "t9Dev/configuration", "t9Dev/configuration/en-attente", "t9Dev/configuration/historique",
-            "t9Dev/configuration/instantanes", "t9Dev/suivi", "t9Dev/suivi/audit", "t9Dev/suivi/journaux");
+            "t9Dev/configuration/instantanes", "t9Dev/suivi", "t9Dev/suivi/alertes", "t9Dev/suivi/audit", "t9Dev/suivi/journaux");
 
     @Test
     void everyPageKeepsItsAddress() {

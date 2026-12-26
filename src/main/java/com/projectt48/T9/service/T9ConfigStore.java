@@ -11,6 +11,7 @@ import com.projectt48.T9.configstore.SnapshotService;
 import com.projectt48.T9.context.AccountContext;
 import com.projectt48.T9.db.DbParam;
 import com.projectt48.T9.projectfiles.ProjectFiles;
+import com.projectt48.T9.records.BackupSetting;
 import com.projectt48.T9.records.DdnsEngineSetting;
 import com.projectt48.T9.records.H2ConsoleSetting;
 import com.projectt48.T9.records.IpProviderSetting;
@@ -75,6 +76,12 @@ public final class T9ConfigStore {
     public static final ConfigSection<H2ConsoleSetting> H2_CONSOLE = new ConfigSection<>("h2Console",
             H2ConsoleSetting.class, ApplyMode.HOT, H2ConsoleSetting::defaults,
             value -> value.port() < 1 || value.port() > 65535 ? "port hors plage : " + value.port() : null);
+
+    /** Sauvegarde planifiée de la base, relue chaque minute. */
+    public static final ConfigSection<BackupSetting> BACKUP = new ConfigSection<>("backup",
+            BackupSetting.class, ApplyMode.HOT, BackupSetting::defaults,
+            value -> value.everyHours() < 1 || value.everyHours() > 24 * 31 || value.keep() < 1 || value.keep() > 365
+                    ? "intervalle 1–744 h, 1 à 365 sauvegardes gardées" : null);
 
     private record Parts(ConfigStore store, AuditTrail audit, SnapshotService snapshots, RestartCoordinator restart) {
     }
@@ -155,6 +162,7 @@ public final class T9ConfigStore {
         store.register(NETWORK_DETECTOR);
         store.register(IP_PROVIDERS);
         store.register(H2_CONSOLE);
+        store.register(BACKUP);
         // à chaud : ce qui tourne reprend les nouvelles valeurs, ce qui est arrêté les lira au démarrage
         store.onActivate(NETWORK_DETECTOR, value -> {
             if (NetworkChangeDetector.getInstance().isRunning()) NetworkChangeDetector.getInstance().restart();

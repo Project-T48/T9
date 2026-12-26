@@ -70,11 +70,20 @@ public final class SnapshotService {
      * @param label suffixe du nom de fichier, réduit à {@code [A-Za-z0-9_-]} ; {@code null} pour aucun
      */
     public Path exportToFile(String actor, String label) {
+        return write(label, exportXml(actor));
+    }
+
+    /** Un nom libre : deux instantanés de la même seconde ne s'écrasent pas. */
+    private synchronized Path write(String label, String xml) {
         final String suffix = label == null ? "" : "-" + label.replaceAll("[^A-Za-z0-9_-]", "");
-        final StoredFile file = ProjectFiles.at(directory)
-                .file(Folder.ROOT, "snapshot-" + LocalDateTime.now().format(STAMP) + suffix + ".xml");
+        LocalDateTime at = LocalDateTime.now();
+        StoredFile file;
+        do {
+            file = ProjectFiles.at(directory).file(Folder.ROOT, "snapshot-" + at.format(STAMP) + suffix + ".xml");
+            at = at.plusSeconds(1);
+        } while (file.exists());
         try {
-            file.write(exportXml(actor));
+            file.write(xml);
             return file.path();
         } catch (ProjectFilesException e) {
             throw new ConfigStoreException("instantané non écrit : " + file, e);
@@ -95,15 +104,48 @@ public final class SnapshotService {
 
     /** Le contenu d'un instantané enregistré ; refuse tout chemin hors du répertoire des instantanés. */
     public String read(Path file) {
-        final Path normalized = directory.resolve(file.getFileName().toString()).normalize();
-        if (!normalized.getParent().equals(directory)) throw new ConfigStoreException("instantané hors répertoire : " + file);
         try {
-            final String xml = StoredFile.at(normalized).text();
+            final String xml = StoredFile.at(inside(file)).text();
             if (xml == null) throw new ConfigStoreException("instantané introuvable : " + file.getFileName());
             return xml;
         } catch (ProjectFilesException e) {
             throw new ConfigStoreException("instantané illisible : " + file.getFileName(), e);
         }
+    }
+
+    /** Le contenu d'un instantané, à remettre à la personne qui le télécharge. */
+    public String download(Path file, String actor) {
+        final String xml = read(file);
+        audit(actor, "snapshot.download", file.getFileName().toString());
+        return xml;
+    }
+
+    /**
+     * Range un instantané reçu avec les autres, sans rien restaurer.
+     *
+     * @throws ConfigStoreException s'il est illisible, ou s'il vient d'une autre application
+     */
+    public Path importXml(String xml, String actor) {
+        parse(xml);
+        final Path file = write("import", xml);
+        audit(actor, "snapshot.import", file.getFileName().toString());
+        return file;
+    }
+
+    /** Refuse tout chemin hors du répertoire des instantanés. */
+    public void delete(Path file, String actor) {
+        try {
+            if (!StoredFile.at(inside(file)).delete()) throw new ConfigStoreException("instantané introuvable : " + file.getFileName());
+        } catch (ProjectFilesException e) {
+            throw new ConfigStoreException("instantané non supprimé : " + file.getFileName(), e);
+        }
+        audit(actor, "snapshot.delete", file.getFileName().toString());
+    }
+
+    private Path inside(Path file) {
+        final Path normalized = directory.resolve(file.getFileName().toString()).normalize();
+        if (!normalized.getParent().equals(directory)) throw new ConfigStoreException("instantané hors répertoire : " + file);
+        return normalized;
     }
 
     public Snapshot parse(String xml) {

@@ -336,6 +336,7 @@ public class UpdateService {
     private void finishDomain(String idConf) {
         domainsInProgress.remove(idConf);
         notifyListeners(l -> l.onDomainFinished(idConf));
+        AlertService.domainFinished(idConf);
     }
 
     private void syncEntries(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {

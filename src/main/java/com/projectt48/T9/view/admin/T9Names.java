@@ -24,8 +24,8 @@ import java.util.Set;
 final class T9Names {
 
     /** Les mots que T9 écrit lui-même dans l'audit et les révisions, traduits sous {@code Name_<mot>}. */
-    static final Set<String> WORDS = Set.of("server", "ddnsEngine", "networkDetector", "ipProviders", "h2Console",
-            "engine", "database", "process", ConfigStore.ACTOR_SYSTEM, ConfigStore.ACTOR_BOOT, ConfigStore.ACTOR_FILE);
+    static final Set<String> WORDS = Set.of("server", "ddnsEngine", "networkDetector", "ipProviders", "h2Console", "backup",
+            "alert", "engine", "database", "process", ConfigStore.ACTOR_SYSTEM, ConfigStore.ACTOR_BOOT, ConfigStore.ACTOR_FILE);
 
     private T9Names() {
     }

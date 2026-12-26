@@ -1,6 +1,6 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 3 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0 et 1.5.0. Les lots 4 et 5 ne sont pas commencés. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 4 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0 et 1.6.0. Le lot 5 n'est pas commencé. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
 Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0.
 
@@ -47,7 +47,7 @@ Constat fait en 1.2.3. Le lot 1 a réglé l'en-tête, les icônes, les identifia
 
 ## Ce que vaadinUi 3.3.3 apporte et que T9 n'utilise pas
 
-Depuis la 1.3.0, T9 utilise `SiteHeader`, `SiteFooter`, `Tab` avec icône et `T48Theme.Density.COMPACT` ; depuis la 1.4.0, `AdminPanel`, `SpecSheet`, `Skeleton`, `setSearchable` et `setTableHeight` ; depuis la 1.5.0, `DynamicPanel` et, avec vaadinUi 3.4.0, `setAutoHeight` à la place de `setTableHeight`.
+Depuis la 1.3.0, T9 utilise `SiteHeader`, `SiteFooter`, `Tab` avec icône et `T48Theme.Density.COMPACT` ; depuis la 1.4.0, `AdminPanel`, `SpecSheet`, `Skeleton`, `setSearchable` et `setTableHeight` ; depuis la 1.5.0, `DynamicPanel` et, avec vaadinUi 3.4.0, `setAutoHeight` à la place de `setTableHeight` ; depuis la 1.6.0, `ExportRow` pour les fichiers CSV et `ImportRow`.
 
 | Composant | Emploi dans T9 |
 |---|---|
@@ -74,12 +74,12 @@ Depuis la 1.3.0, T9 utilise `SiteHeader`, `SiteFooter`, `Tab` avec icône et `T4
 | F2 | Démarrer le détecteur avec T9 | fait en 1.2.4, avec un réglage sur la page « Réseau » | — | — |
 | F3 | Recharger une zone | fait en 1.5.0, depuis la page et depuis la ligne d'une entrée absente de la zone. Les entrées disparues sont retirées, les nouvelles ajoutées sans être suivies, les choix gardés | — | — |
 | F4 | Mettre à jour un seul domaine | fait en 1.5.0 : le bouton ne concerne plus que le domaine affiché ; la mise à jour de tous reste sur la page « Moteur DDNS » | — | — |
-| F5 | Être prévenu d'un échec : alerte sortante | le compteur est fait : vue d'ensemble en 1.4.0, état de chaque domaine en 1.5.0 | haute | moyenne |
+| F5 | Être prévenu d'un échec | fait : compteur sur la vue d'ensemble en 1.4.0, état de chaque domaine en 1.5.0, alerte par webhook en 1.6.0 | — | — |
 | F6 | Historique des adresses IP publiques et des mises à jour | fait en 1.5.0, page « Historique » de l'entrée « Domaines » | — | — |
 | F7 | Espace du titulaire : ses domaines, ses réglages, son état | l'étape d'inscription promet « Vous pourrez revenir sur ces choix », mais aucun écran ne le permet hors du rôle `DEV` | à décider | grande |
-| F8 | Télécharger, importer et supprimer les instantanés et les sauvegardes | la liste et la restauration | moyenne | petite |
-| F9 | Sauvegarde planifiée de la base, avec un nombre maximal gardé | la sauvegarde manuelle | moyenne | petite |
-| F10 | Filtrer et exporter l'audit et les journaux | lecture par jour, par niveau et par mot-clé | moyenne | petite |
+| F8 | Télécharger, importer et supprimer les instantanés et les sauvegardes | fait en 1.6.0 | — | — |
+| F9 | Sauvegarde planifiée de la base, avec un nombre maximal gardé | fait en 1.6.0, arrêtée tant que personne ne l'active | — | — |
+| F10 | Filtrer et exporter l'audit et les journaux | fait en 1.6.0 : période, action ou niveau, mot-clé, fichier CSV | — | — |
 | F11 | Afficher la dernière réussite d'une entrée | fait en 1.5.0 | — | — |
 | F12 | Retirer du service un utilisateur qui a encore un compte | fait en 1.2.4 pour ceux que T10 ne connaît plus : signalés sur la page « Utilisateurs du service », effacés après confirmation | basse | petite |
 | F13 | Créer une entrée DNS, régler son TTL et son mode proxy | affichés, non modifiables | basse | moyenne |
@@ -106,14 +106,14 @@ La classe garde son nom et son `instance()`, comme `T9SettingsStep` : les change
 | Comptes | Utilisateurs du service, Préférences DDNS |
 | Moteur | Moteur DDNS |
 | Réseau | Détecteur, Fournisseurs d'IP |
-| Base de données | Console H2, Sauvegardes |
+| Base de données | Console H2, Sauvegardes (page à part depuis la 1.6.0) |
 | Configuration | Serveur, En attente, Historique, Instantanés |
-| Suivi | Système, Audit, Journaux |
+| Suivi | Système, Alertes (1.6.0), Audit, Journaux |
 
 Fait en 1.4.0. Chaque entrée a une icône et une adresse (`/t9Dev/domaines`), et chaque page aussi (`/t9Dev/domaines/entrees-dns`) ; la première page d'une entrée a l'adresse de l'entrée. Choisir un onglet est une navigation : T10 revérifie le droit d'accès, et le bouton « Précédent » revient à la page d'avant. Une adresse inconnue donne la page 404.
 
 - `/register` mène à Domaines, `/setting` à Comptes, page « Préférences DDNS ».
-- Réseau et Base de données gardent une seule page, avec leurs deux parties.
+- Réseau garde une seule page, avec ses deux parties.
 - `T9Page` porte la liste ; `T9PageTest` fige les adresses, qui sont dans des favoris.
 - Le bandeau de configuration ne s'affiche plus quand il n'y a rien à dire : la vue d'ensemble le dit.
 
@@ -150,6 +150,18 @@ Fait en 1.5.0.
 - **Le moteur n'écrit que l'état et les enregistrements d'une entrée** (`DnsListDataBase.saveState`). Avant, il réécrivait l'entrée entière après son appel : une case décochée pendant ce temps revenait, une entrée retirée réapparaissait.
 - **Historique** (`HistoryService`, gardé un an) : `publicAddresses` vaut pour la machine, sans titulaire ; `dnsHistory` appartient au compte, effacé et exporté avec lui. Une entrée n'y est notée que si son état ou son adresse change.
 
+### 7. Sauvegardes, exports et alertes
+
+Fait en 1.6.0.
+
+- **Une sauvegarde est relue en entier dans une base en mémoire avant de toucher à la vraie** (`DbParam.checkBackup`). Restaurer vide la base avant de lire le fichier : une sauvegarde abîmée laissait T9 sans données. Si la restauration échoue malgré tout, l'état précédent est remis.
+- **Importer ne restaure rien** : le fichier rejoint la liste, et se restaure de là. Il en va de même pour un instantané, qui se collait en XML.
+- **Une sauvegarde ne se relit qu'avec les identifiants de sa base** (dossier `H2-file`). La page le dit : sans une copie de ce dossier, une sauvegarde téléchargée ne sauve rien.
+- **Sauvegarde planifiée** (`BackupScheduler`, section `backup`) : l'échéance se compte depuis la dernière sauvegarde présente, un redémarrage ne la repousse pas. Seules les planifiées s'effacent d'elles-mêmes. Après un échec, nouvel essai une heure plus tard.
+- **Alerte** (`AlertService`) : un message par domaine quand des entrées se mettent à échouer ou se rétablissent, et pour la sauvegarde planifiée. Une panne qui dure ne se répète pas. Trois essais si le service ne répond pas ; une alerte perdue se voit sur la vue d'ensemble.
+- **L'adresse du webhook est un secret** : dans la base chiffrée et non dans la configuration, dont les instantanés sont en clair. L'écran, l'audit et les journaux n'en montrent que l'hôte.
+- **Le CSV contient ce que les filtres montrent**, avec les identifiants en plus des noms. Une cellule qui commence comme une formule est neutralisée.
+
 ## Les lots
 
 Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
@@ -160,16 +172,17 @@ Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
 | 1. Cadre et textes | 1.3.0 | en-tête et pied, densité compacte, icônes (D7), textes et traductions, noms des utilisateurs | fait |
 | 2. Console | 1.4.0 | huit entrées avec adresse, vue d'ensemble, `SpecSheet`, tableaux à la bonne hauteur, recherche, suivi en direct | fait |
 | 3. Fonctions DDNS | 1.5.0 | F3, F4, F5 (compteur), F6, F11, ajout d'un domaine par étapes, vaadinUi 3.4.0 | fait |
-| 4. Exploitation | 1.6.0 | F8, F9, F10, F12, alerte sortante (F5) | une sauvegarde se télécharge et les anciennes s'effacent seules |
+| 4. Exploitation | 1.6.0 | F8, F9, F10, F12, alerte sortante (F5) | fait |
 | 5. Espace du titulaire | 1.7.0 | F7, puis F13 | selon la décision 1 |
 
-Le lot 4 est le suivant.
+Le lot 5 est le suivant, selon la décision 1.
 
 ## Points d'attention
 
-- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page adresse de chaque page et hauteur des tableaux en 1.4.0 ; retrait des contournements avec vaadinUi 3.4.0 en 1.5.0) est à reporter là-bas ; le reste va dans `view/admin`.
+- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page adresse de chaque page et hauteur des tableaux en 1.4.0 ; retrait des contournements avec vaadinUi 3.4.0 en 1.5.0 ; téléchargement, CSV, période et import d'un instantané en 1.6.0, avec `SnapshotService`) est à reporter là-bas ; le reste va dans `view/admin`.
 - **`prod.bundle` suit la version de Vaadin.** Régénéré en 1.2.5 pour la 25.4.1. Après une montée de version, il faut le régénérer, sinon chaque construction de production recompile l'interface.
 - **vaadinUi 3.4.0** (1.5.0) comble les limites trouvées aux lots 1 et 2, et T9 n'a plus aucun de leurs contournements. Une version plus ancienne ne convient plus : T9 emploie `setAutoHeight`, `addComponentColumn` avec texte de recherche, `setContentFirst` et `LABEL_REVEAL`.
+- **Le bouton d'`ImportRow` n'a ni texte ni nom pour un lecteur d'écran** (vaadinUi 3.4.0). T9 lui donne une icône. Corrigé par sa session le 26 décembre 2026, sans publier de version : à la prochaine, donner et traduire `buttonText` et `dropText` dans `T9BackupsPart` et `SnapshotPart`.
 - **`Details` n'est pas dans `prod.bundle`.** Depuis la page des versions, chaque construction de production recompile donc l'interface. vaadinUi doit combler cette limite ; `prod.bundle` n'est pas régénéré d'ici là.
 - **Tester sans risque** : `ProgramData` et `T9_DATA_DIR` vers un dossier jetable, port en argument, entrées DNS décochées. Rien ne part alors vers Cloudflare.
 
@@ -200,6 +213,6 @@ Lu dans la documentation et le code de Prism 2.0.3, avec les précisions de la s
 ## À décider
 
 1. **Un espace pour les titulaires (F7) ?** T9 est décrit comme « réservé au développement », mais l'écran de connexion propose « Créer un compte » et l'inscription promet de pouvoir revenir sur ses choix. Proposition : oui, une page simple au lot 5. Sinon, corriger ce texte et fermer l'inscription.
-2. **Quelle alerte sortante (F5) ?** Webhook ou courriel. Proposition : le webhook, qui ne demande pas de serveur de messagerie.
+2. **Quelle alerte sortante (F5) ?** Décidé le 26 décembre 2026 : le webhook, qui ne demande pas de serveur de messagerie. Fait en 1.6.0.
 3. **Combien de temps garder l'historique des adresses (F6) ?** La proposition est appliquée en 1.5.0 : un an, comme l'audit. La durée est dans `HistoryService`.
-4. **Prism v2 pour les sauvegardes ?** Proposition : oui, au lot 4, si la photo du coffre est gardée ailleurs et si quelqu'un peut accepter les anciennes clés le jour d'une restauration. Pas pour les jetons, tant que le moteur doit tourner sans Prism.
+4. **Prism v2 pour les sauvegardes ?** Laissé de côté au lot 4, le 26 décembre 2026. Proposition : oui, plus tard, si la photo du coffre est gardée ailleurs et si quelqu'un peut accepter les anciennes clés le jour d'une restauration. Pas pour les jetons, tant que le moteur doit tourner sans Prism.

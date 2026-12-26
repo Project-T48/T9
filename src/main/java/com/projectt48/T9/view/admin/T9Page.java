@@ -37,12 +37,14 @@ public enum T9Page {
     userSettings(Entry.accounts, "preferences", "T9PanelUserSettings", "sliders", T9UserSettingsPart::new),
     engine(Entry.engine, "", "T9PanelEngineTitle", "gears", T9EnginePart::new),
     network(Entry.network, "", "T9PanelNetwork", "network-wired", T9NetworkPart::new),
-    database(Entry.database, "", "T9PanelDatabase", "database", T9DatabasePart::new),
+    database(Entry.database, "", "T9PanelH2Console", "terminal", T9DatabasePart::new),
+    backups(Entry.database, "sauvegardes", "T9PanelBackups", "box-archive", T9BackupsPart::new),
     server(Entry.configuration, "", "T9PanelServer", "server", T9ServerPart::new),
     pendingChanges(Entry.configuration, "en-attente", "CsPendingTitle", "hourglass-half", PendingChangesPart::new),
     history(Entry.configuration, "historique", "CsHistoryTitle", "clock-rotate-left", RevisionHistoryPart::new),
     snapshot(Entry.configuration, "instantanes", "CsSnapshotTitle", "camera", SnapshotPart::new),
     system(Entry.monitoring, "", "CsSystemTitle", "microchip", SystemPart::new),
+    alerts(Entry.monitoring, "alertes", "T9PanelAlerts", "bullhorn", T9AlertsPart::new),
     auditLog(Entry.monitoring, "audit", "CsAuditTitle", "clipboard-list", AuditLogPart::new),
     logs(Entry.monitoring, "journaux", "CsLogsTitle", "file-lines", LogsPart::new);
 

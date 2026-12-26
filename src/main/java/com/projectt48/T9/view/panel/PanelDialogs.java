@@ -8,6 +8,8 @@ import com.projectt48.vaadinUi.components.form.row.ButtonRow;
 import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
 import com.projectt48.vaadinUi.components.popup.Popup;
 import com.projectt48.vaadinUi.components.snackbar.SnackBar;
+import com.projectt48.vaadinUi.utils.FontAwesomeIcon;
+import com.projectt48.vaadinUi.utils.FontAwesomeStyle;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Span;
@@ -112,6 +114,11 @@ public final class PanelDialogs {
      */
     public static Button button(String text, Runnable action) {
         return new Button(text, event -> action.run());
+    }
+
+    /** L'icône d'un bouton d'import : {@code ImportRow} ne lui donne pas de texte. */
+    public static FontAwesomeIcon uploadIcon() {
+        return FontAwesomeIcon.of(FontAwesomeStyle.SOLID, "fa-upload");
     }
 
     public static void notify(String message, boolean success) {
