@@ -14,12 +14,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class AccountBootstrap {
 
-    private static final AtomicBoolean LOGIN_HOOK = new AtomicBoolean();
+    private static final AtomicBoolean ACCOUNT_HOOKS = new AtomicBoolean();
 
     /**
-     * Faux après l'arrêt de l'application : l'écouteur enregistré auprès de T10 ne fait alors plus rien.
+     * Faux après l'arrêt de l'application : les écouteurs enregistrés auprès de T10 ne font alors plus rien.
      */
-    private static volatile boolean loginHookActive;
+    private static volatile boolean accountHooksActive;
 
     private AccountBootstrap() {
     }
@@ -31,16 +31,22 @@ public final class AccountBootstrap {
         // une connexion au realm T9 inscrit l'utilisateur au service DDNS, ou prolonge son
         // activation, et le rattache au moteur s'il est actif. Enregistré une seule fois : la liste
         // des écouteurs de T10 est globale au processus
-        loginHookActive = true;
-        if (LOGIN_HOOK.compareAndSet(false, true)) {
+        accountHooksActive = true;
+        if (ACCOUNT_HOOKS.compareAndSet(false, true)) {
             Events.onLoginSuccess((loginRealm, user) -> {
-                if (!loginHookActive || !realmId().equals(loginRealm) || user == null) return;
+                if (!accountHooksActive || !realmId().equals(loginRealm) || user == null) return;
                 try {
                     UserLifecycleService.registerUserOnLogin(user.idUser());
                 } catch (RuntimeException e) {
                     // base illisible : la connexion aboutit quand même, l'inscription sera retentée à la suivante
                     LogAPI.error(LogChannel.globalLog.getValue(), "inscription au service DDNS de " + user.idUser() + " en échec", e);
                 }
+            });
+            // un compte effacé dans T10 l'est aussi ici : son jeton restait en base, et le moteur
+            // continuait de mettre ses domaines à jour. T10 attend la réponse ; une exception refuse
+            // l'effacement, qui reste alors à refaire à la connexion suivante
+            Events.onAccountErasureRequested((erasedRealm, idUser) -> {
+                if (accountHooksActive && realmId().equals(erasedRealm)) UserLifecycleService.eraseUser(idUser);
             });
         }
 
@@ -49,15 +55,15 @@ public final class AccountBootstrap {
     }
 
     /**
-     * Rend inerte l'écouteur de connexion enregistré auprès de T10.
+     * Rend inertes les écouteurs enregistrés auprès de T10.
      *
-     * <p>T10 n'offre pas de retrait d'écouteur : en redéploiement WAR, celui de l'application arrêtée
-     * reste dans sa liste. Il ne traite plus aucune connexion — sans quoi chaque connexion serait
-     * traitée deux fois, dont une par l'application arrêtée — mais sa classe reste chargée jusqu'à
-     * l'arrêt de la machine virtuelle.
+     * <p>T10 n'offre pas de retrait d'écouteur : en redéploiement WAR, ceux de l'application arrêtée
+     * restent dans sa liste. Ils ne traitent plus rien — sans quoi chaque connexion serait traitée deux
+     * fois, dont une par l'application arrêtée — mais leur classe reste chargée jusqu'à l'arrêt de la
+     * machine virtuelle.
      */
     public static void unregister() {
-        loginHookActive = false;
+        accountHooksActive = false;
     }
 
     /**

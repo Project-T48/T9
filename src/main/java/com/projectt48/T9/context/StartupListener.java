@@ -28,6 +28,12 @@ public class StartupListener implements ServletContextListener {
             getInstanceUpdateService().startForEnabledUsers();
             LogAPI.info(LogChannel.globalLog.getValue(), "moteur DDNS démarré avec le serveur");
         }
+        // réglage networkDetector.runAtStartup : il ne démarrait que depuis la console, et restait donc
+        // arrêté après chaque redémarrage de T9
+        if (T9ConfigStore.store().active(T9ConfigStore.NETWORK_DETECTOR).runAtStartup()) {
+            NetworkChangeDetector.getInstance().start();
+            LogAPI.info(LogChannel.globalLog.getValue(), "détecteur de réseau démarré avec le serveur");
+        }
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.projectt48.T10.enums.RouteAccess;
 import com.projectt48.T10.vaadin.api.VaadinSessionBridge;
 import com.projectt48.T10.interfaces.AccountRealm;
 import com.projectt48.T9.context.I18n;
+import com.projectt48.T9.functions.T9Version;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.view.part.NavigationMenu;
 import com.projectt48.vaadinUi.utils.T48Theme;
@@ -30,7 +31,6 @@ import static com.projectt48.T9.enums.InternalString.release;
 public class HomeView extends Composite<VerticalLayout> implements BeforeEnterObserver {
 
     public static final String NUMBER_VERSION = "1";
-    public static final String CODE_VERSION = "1.0.0";
 
     /** Méthode jamais appelée jusqu'ici ({@code viewHome}) : c'était le constructeur. */
     public HomeView() {
@@ -77,7 +77,7 @@ public class HomeView extends Composite<VerticalLayout> implements BeforeEnterOb
         card95 = cardContainer.createCard95();
 
         card95.add(ruleCenter.createRuleLabelLeft(I18n.translate(I18n.Bundle.general, "homeVersionName")));
-        card95.add(ruleCenter.createBoldSpan(CODE_VERSION));
+        card95.add(ruleCenter.createBoldSpan(T9Version.version()));
 
         card95.add(ruleCenter.createRuleLabelLeft(I18n.translate(I18n.Bundle.general, "homeVersionCode")));
         card95.add(ruleCenter.createBoldSpan(NUMBER_VERSION));

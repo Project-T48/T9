@@ -7,6 +7,7 @@ import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.enums.Length;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.functions.IdUtil;
+import com.projectt48.T9.functions.T9Version;
 import com.projectt48.logFacility.LogAPI;
 import com.projectt48.vaadinUi.components.cardcontainer.CardContainer;
 import com.projectt48.vaadinUi.components.errorpanel.ErrorPanel;
@@ -32,7 +33,6 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import static com.projectt48.T10.functions.PreferenceByContext.isDarkTheme;
 import static com.projectt48.T9.enums.InternalString.release;
-import static com.projectt48.T9.view.HomeView.CODE_VERSION;
 import static com.projectt48.T9.view.HomeView.NUMBER_VERSION;
 
 /**
@@ -98,7 +98,7 @@ public class InfrastructureErrorPanel {
 
         final Div cardDetails = cardContainer.createCard95();
         cardDetails.add(ruleCenter.createRuleLabelLeft(t("homeVersionName")));
-        cardDetails.add(ruleCenter.createBoldSpan(CODE_VERSION));
+        cardDetails.add(ruleCenter.createBoldSpan(T9Version.version()));
         cardDetails.add(ruleCenter.createRuleLabelLeft(t("homeVersionCode")));
         cardDetails.add(ruleCenter.createBoldSpan(NUMBER_VERSION));
         cardDetails.add(ruleCenter.createRuleLabelLeft(t("homeVersionBranch")));

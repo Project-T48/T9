@@ -8,10 +8,16 @@ import java.io.Serializable;
  *
  * @param pollSeconds          intervalle entre deux relevés des interfaces
  * @param stabilizationSeconds anti-rebond avant de déclencher une mise à jour
+ * @param runAtStartup         le détecteur démarre avec T9 ; absent d'une section enregistrée avant ce
+ *                             réglage, il vaut vrai
  */
-public record NetworkDetectorSetting(int pollSeconds, int stabilizationSeconds) implements Serializable {
+public record NetworkDetectorSetting(int pollSeconds, int stabilizationSeconds, Boolean runAtStartup) implements Serializable {
+
+    public NetworkDetectorSetting {
+        if (runAtStartup == null) runAtStartup = true;
+    }
 
     public static NetworkDetectorSetting defaults() {
-        return new NetworkDetectorSetting(10, 15);
+        return new NetworkDetectorSetting(10, 15, true);
     }
 }

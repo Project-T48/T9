@@ -13,9 +13,11 @@ import com.projectt48.vaadinUi.components.form.LabelPosition;
 import com.projectt48.vaadinUi.components.form.row.ButtonRow;
 import com.projectt48.vaadinUi.components.form.row.IntegerFieldRow;
 import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
+import com.projectt48.vaadinUi.components.form.row.ToggleButtonRow;
 import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
@@ -31,6 +33,7 @@ public final class T9NetworkPart extends Composite<VerticalLayout> {
     private final Span state = new Span();
     private final IntegerField poll = new IntegerField();
     private final IntegerField stabilization = new IntegerField();
+    private final Checkbox runAtStartup = new Checkbox();
     private final IntegerField timeout = new IntegerField();
     private final TextField userAgent = new TextField();
 
@@ -45,6 +48,7 @@ public final class T9NetworkPart extends Composite<VerticalLayout> {
         stabilization.setMin(0);
         stabilization.setMax(600);
         stabilization.setValue(detector.stabilizationSeconds());
+        runAtStartup.setValue(detector.runAtStartup());
 
         final IpProviderSetting providers = context.store().active(T9ConfigStore.IP_PROVIDERS);
         timeout.setMin(1);
@@ -62,6 +66,7 @@ public final class T9NetworkPart extends Composite<VerticalLayout> {
                 PanelDialogs.action(context.translate("T9PanelDetectorRestart"), ButtonClass.buttonBlue, () -> detector("ddns.detector.restart", instance::restart)));
         form.add(new IntegerFieldRow(context.translate("T9PanelPoll"), context.translate("T9PanelPollHelp"), poll).setLabelPosition(LabelPosition.ASIDE),
                 new IntegerFieldRow(context.translate("T9PanelStabilization"), context.translate("T9PanelStabilizationHelp"), stabilization).setLabelPosition(LabelPosition.ASIDE),
+                new ToggleButtonRow(context.translate("T9PanelDetectorAtStartup"), context.translate("T9PanelDetectorAtStartupHelp"), runAtStartup).setLabelPosition(LabelPosition.ASIDE),
                 new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveDetector())),
                 rules.createRuleGuideLine(),
                 rules.createTitle(context.translate("T9PanelIpProviders")),
@@ -89,7 +94,7 @@ public final class T9NetworkPart extends Composite<VerticalLayout> {
         if (poll.isEmpty() || stabilization.isEmpty()) return;
         context.attempt(() -> {
             context.store().activate(T9ConfigStore.NETWORK_DETECTOR,
-                    new NetworkDetectorSetting(poll.getValue(), stabilization.getValue()),
+                    new NetworkDetectorSetting(poll.getValue(), stabilization.getValue(), runAtStartup.getValue()),
                     ApplyMode.HOT, context.currentActor(), "console");
             PanelDialogs.notify(context.translate("T9PanelSaved"), true);
             refresh();

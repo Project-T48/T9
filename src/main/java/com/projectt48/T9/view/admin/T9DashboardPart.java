@@ -30,7 +30,7 @@ public final class T9DashboardPart extends Composite<VerticalLayout> {
         form.add(rules.createTitle(context.translate("T9PanelDashboard")));
         line("T9PanelRealm", AccountBootstrap.realmId());
         line("T9PanelEngine", context.translate(getInstanceUpdateService().isServiceRunning() ? "T9PanelEngineRunning" : "T9PanelEngineStopped"));
-        line("T9PanelActivePort", setting.portServer());
+        line("T9PanelActivePort", InternalSettingService.listeningPortText());
         line("T9PanelRunAtStartup", context.translate(setting.runServiceInStartupApp() ? "CsYes" : "CsNo"));
 
         final BootReport report = context.store().lastBootReport();

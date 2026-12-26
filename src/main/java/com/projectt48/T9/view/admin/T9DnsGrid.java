@@ -213,7 +213,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         final Long remaining = snapshot.remainingSeconds().get(idUser);
         if (total == null || remaining == null || total <= 0) return;
         final int progress = (int) Math.max(0, Math.min(100, (total - remaining) * 100 / total));
-        final boolean frozen = remaining <= T9ConfigStore.store().active(T9ConfigStore.DDNS_ENGINE).freezeSeconds();
+        final boolean frozen = remaining <= T9ConfigStore.store().active(T9ConfigStore.DDNS_ENGINE).freezeSecondsFor(total);
         getUI().ifPresent(ui -> ui.access(() -> {
             grid.updateProgress(progress, frozen);
             grid.setEnabled(!frozen);

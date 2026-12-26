@@ -1,0 +1,176 @@
+# Plan — modernisation de l'interface de T9
+
+État : **proposé le 25 décembre 2026**. D1 à D5 sont corrigés en 1.2.4, le 26 décembre 2026 ; le reste n'est pas commencé. Base : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+
+vaadinUi 3.3.3 est la dernière version et le pom l'utilise déjà : il n'y a aucune montée de version à faire. Le travail consiste à employer ce qu'elle apporte.
+
+## Comment la revue a été faite
+
+- Lecture de toutes les vues de T9, des services qu'elles appellent et de l'API publique de vaadinUi 3.3.3.
+- T9 lancé dans une copie jetable, en mode production, avec un compte de test et un faux domaine de six entrées. Ces constats sont marqués **vu**.
+- Le reste vient de la lecture du code et est marqué **lu**.
+- Non vérifié : le mode sombre, l'interface en anglais, et une vraie mise à jour chez Cloudflare.
+
+## Constat
+
+### Ce qui était faux en 1.2.3
+
+D1 à D5 sont corrigés en 1.2.4 ; D6 à D9 restent à faire.
+
+| # | Défaut | Où | |
+|---|---|---|---|
+| D1 | Avec la fréquence « Chaque minute », la grille DNS est gelée en permanence : le seuil de gel (60 s) couvre tout le cycle (60 s). 72 relevés sur 72, sur plus d'un cycle complet. | `T9DnsGrid` | vu, corrigé |
+| D2 | Un compte effacé dans T10 reste entier dans T9 : jeton Cloudflare, domaines, réglages. Le moteur continue de le mettre à jour jusqu'à son échéance, six mois au plus. T9 n'écoute que `onLoginSuccess`. | `AccountBootstrap` | lu, corrigé |
+| D3 | Le détecteur de réseau ne démarre que depuis la console : il est arrêté après chaque redémarrage de T9. | `StartupListener` | lu, corrigé |
+| D4 | « Port en service » affiche le port configuré, pas celui qui écoute : 5080 affiché alors que T9 tournait sur 5095. | `T9DashboardPart`, `T9ServerPart` | vu, corrigé |
+| D5 | La version affichée est écrite en dur : 1.0.0. | `HomeView` | vu, corrigé |
+| D6 | `/register` et `/setting` ouvrent le tableau de bord, pas les pages qu'ils remplacent. | `T9DevCenter.java:27-28` | vu |
+| D7 | La colonne des onglets, une fois repliée, est vide : elle n'affiche que des icônes et aucun onglet n'en a. | `AppPanelBase.java:84` | vu |
+| D8 | L'accueil et la page 404 n'ont pas de titre d'onglet de navigateur. | `HomeView`, `InfrastructureErrorPanel` | vu |
+| D9 | Un formulaire est imbriqué dans un autre sur « Préférences DDNS », ce que HTML interdit. | `T9UserSettingsPart.java:52-69` | vu |
+
+### Ce qui a vieilli
+
+- **La console n'a pas d'en-tête.** Le menu Accueil / Console n'existe que sur l'accueil. La console et les écrans de compte de T10 n'ont pas de menu pour revenir à T9 ; la connexion n'a qu'un bouton « Retour à l'accueil ».
+- **Quinze onglets au même niveau**, sans icône ni regroupement. Un rechargement ramène toujours au tableau de bord et une page ne peut pas être mise en favori.
+- **Le tableau de bord n'aide pas à décider.** Il liste sept réglages ; il ne dit ni l'adresse IP publique, ni combien d'entrées sont en erreur, ni quand la dernière mise à jour a réussi.
+- **Les utilisateurs apparaissent par identifiant** (`Rpj1Y-uCVF-…`) partout, alors que T10 sait donner leur nom (`Accounts.getUsername`).
+- **Des mots de code à l'écran** : `IDLE`, `SYNCED`, `DESYNC`, `server — RESTART`.
+- **De l'anglais dans la page française** : les textes par défaut de vaadinUi (« Loading… », « Collapse / expand tabs », et la pagination dès qu'un tableau a plusieurs pages). T9 n'appelle jamais `setLabel`.
+- **Du français dans la page anglaise** : fréquences, fournisseurs d'IP et menu sont écrits dans le code (`UpdateFrequency`, `ProviderIpV4`, `NavigationMenu`).
+- **Une quinzaine de libellés à réécrire** : « mettre a jour le delay », « changer le couple de verification ip v4 », « Ip support Type », « Server T9 », « DnsUpdater fonctionne normalement ».
+- **Les tableaux occupent 420 px** même pour une ligne.
+- **Le moteur ne se suit pas en direct** : sa page demande un clic sur « Actualiser », alors que la grille DNS reçoit déjà ses événements.
+- **L'accueil** montre un cube décoratif, après une animation plein écran. Son « code de la version » est une constante écrite dans le code, toujours à 1.
+
+## Ce que vaadinUi 3.3.3 apporte et que T9 n'utilise pas
+
+| Composant | Emploi dans T9 |
+|---|---|
+| `SiteHeader`, `SiteFooter` | Un en-tête et un pied communs : menu, compte, bascule clair / sombre, version |
+| `AdminPanel`, `AdminPanelItem` | Le tableau de bord : un panneau par domaine, coloré selon son état, avec des liens vers les pages |
+| `SpecSheet` | Les listes « libellé / valeur » du tableau de bord, de « Système » et de « Serveur » |
+| `Timeline` | L'historique des adresses IP, des révisions et de l'audit |
+| `GridTable.setSearchable` | La recherche dans les entrées DNS, les utilisateurs, l'audit |
+| `GridTable.setTableHeight` | Une hauteur adaptée au contenu |
+| `DynamicPanel` | L'ajout d'un domaine en trois étapes : jeton, choix des entrées, résumé |
+| `ExportRow`, `ImportRow` | Télécharger et déposer un instantané, au lieu de copier du XML |
+| `FormComponent.setSubmitButton` | Valider avec Entrée dans la console |
+| `T48Theme.Density.COMPACT` | Des surfaces opaques et resserrées dans la console, prévues pour les écrans de travail : les bulles de couleur passent aujourd'hui derrière les données |
+| `Tab` avec icône | Rend utile la colonne repliée (D7) |
+| `Skeleton` | L'attente des adresses IP publiques |
+
+Écartés : `Calendar`, `Cart`, `ProductCard`, `Recipe`, `FreshnessWindow` et `ProfileChart` n'ont pas d'objet ici. `SimpleMap` envoie les visiteurs vers un serveur de tuiles tiers, que la politique de contenu de T9 bloque.
+
+## Fonctions manquantes
+
+| # | Fonction | Ce qui existe déjà | Priorité | Taille |
+|---|---|---|---|---|
+| F1 | Joindre les données T9 à l'export d'un compte. L'effacement est fait en 1.2.4 | T10 : `Events.onDataExportRequested` | haute | petite |
+| F2 | Démarrer le détecteur avec T9 | fait en 1.2.4, avec un réglage sur la page « Réseau » | — | — |
+| F3 | Recharger une zone. L'état `DESYNC` le demande dans son message, mais le seul chemin est « Changer le jeton » en laissant le champ vide | `CloudflareConfigService.update` | haute | petite |
+| F4 | Mettre à jour un seul domaine. Le bouton de la page « Entrées DNS » relance tous les comptes | `updateConfigurationNow`, réservé aujourd'hui à la première mise à jour | haute | petite |
+| F5 | Être prévenu d'un échec : compteur au tableau de bord, puis alerte sortante | `lastError` par entrée | haute | moyenne |
+| F6 | Historique des adresses IP publiques et des mises à jour. Rien n'est gardé : on ne peut pas dire quand l'adresse a changé | rien en base | moyenne | moyenne |
+| F7 | Espace du titulaire : ses domaines, ses réglages, son état | l'étape d'inscription promet « Vous pourrez revenir sur ces choix », mais aucun écran ne le permet hors du rôle `DEV` | à décider | grande |
+| F8 | Télécharger, importer et supprimer les instantanés et les sauvegardes | la liste et la restauration | moyenne | petite |
+| F9 | Sauvegarde planifiée de la base, avec un nombre maximal gardé | la sauvegarde manuelle | moyenne | petite |
+| F10 | Filtrer et exporter l'audit et les journaux | lecture par jour, par niveau et par mot-clé | moyenne | petite |
+| F11 | Afficher la dernière réussite d'une entrée, pas seulement sa dernière modification | `lastSyncAt`, enregistré et jamais affiché | moyenne | petite |
+| F12 | Retirer du service un utilisateur qui a encore un compte | fait en 1.2.4 pour ceux que T10 ne connaît plus : signalés sur la page « Utilisateurs du service », effacés après confirmation | basse | petite |
+| F13 | Créer une entrée DNS, régler son TTL et son mode proxy | affichés, non modifiables | basse | moyenne |
+| F14 | Autres registrars (OVH, Route 53…) | `RegisterNormalised` est prévu pour | hors de ce plan | grande |
+
+À retirer : trois canaux proposés dans « Journaux » (`webSocketSend`, `fonctionPoolConnection`, `sqlSelect`) ne reçoivent jamais rien.
+
+## Dessin
+
+### 1. Un cadre commun
+
+Le realm `T9` implémente `ViewHeaderFooterSupport` (T10-vaadin). Un seul endroit donne alors l'en-tête et le pied à la console, à la connexion, à l'inscription et aux centres de T10. L'accueil et les pages d'erreur prennent les mêmes composants. Le menu des comptes de T10 se place dans l'en-tête et son menu flottant est désactivé.
+
+La classe garde son nom et son `instance()`, comme `T9SettingsStep` : les changer créerait une autre instance ou redemanderait l'étape à tous les comptes.
+
+### 2. Quinze pages en huit entrées
+
+| Entrée | Réunit |
+|---|---|
+| Vue d'ensemble | Tableau de bord |
+| Domaines | Registrars, Entrées DNS |
+| Comptes | Utilisateurs du service, Préférences DDNS |
+| Moteur | Moteur DDNS |
+| Réseau | Détecteur, Fournisseurs d'IP |
+| Base de données | Console H2, Sauvegardes |
+| Configuration | Serveur, En attente, Historique, Instantanés |
+| Suivi | Système, Audit, Journaux |
+
+Chaque entrée a une icône et une adresse (`/t9Dev/domaines`). `/register` mène à Domaines et `/setting` à Comptes. `TabLayout` ne signale pas le changement d'onglet : l'adresse se met à jour à la construction de la page, déjà refaite à chaque sélection.
+
+### 3. Une vue d'ensemble qui répond à trois questions
+
+1. **Est-ce que ça marche ?** État du moteur, dernière mise à jour réussie, entrées en erreur ou désynchronisées.
+2. **Quelle est mon adresse ?** IPv4 et IPv6 publiques, et depuis quand (F6).
+3. **Qu'est-ce qui m'attend ?** Changements en attente, comptes bientôt expirés, détecteur arrêté.
+
+Un `AdminPanel` par sujet, suivi en direct par `UpdateServiceListener`.
+
+### 4. L'accueil
+
+Il est public : il dit que T9 tourne, sa vraie version, et mène à la connexion. Il ne montre ni adresse IP ni domaine. L'animation plein écran disparaît des pages d'erreur.
+
+### 5. Des textes justes dans les deux langues
+
+Les états, les modes, les fréquences et les fournisseurs passent par `T9_fr` et `T9_en`. Une petite classe pose les libellés des composants vaadinUi, une fois pour toutes. Un test vérifie que les fichiers ont les mêmes clés et que chaque valeur d'énumération affichée a la sienne.
+
+## Les lots
+
+Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
+
+| Lot | Version | Contenu | Fini quand |
+|---|---|---|---|
+| 0. Corrections | 1.2.4, puis 1.2.5 | fait : D1 à D5, F2, effacement d'un compte. Reste : D6, D8, D9, export (F1) ; canaux morts retirés ; `prod.bundle` régénéré | un test couvre F1 ; les pages s'ouvrent sans défaut connu |
+| 1. Cadre et textes | 1.3.0 | en-tête et pied, densité compacte, icônes (D7), textes et traductions, noms des utilisateurs | aucun mot de code ni texte de l'autre langue à l'écran |
+| 2. Console | 1.4.0 | huit entrées avec adresse, vue d'ensemble, `SpecSheet`, tableaux à la bonne hauteur, recherche, suivi en direct | chaque page se recharge sur elle-même ; vérifiée à 375, 1024 et 1440 px, en clair et en sombre |
+| 3. Fonctions DDNS | 1.5.0 | F3, F4, F5 (compteur), F6, F11, ajout d'un domaine par étapes | une entrée `DESYNC` se répare depuis sa ligne |
+| 4. Exploitation | 1.6.0 | F8, F9, F10, F12, alerte sortante (F5) | une sauvegarde se télécharge et les anciennes s'effacent seules |
+| 5. Espace du titulaire | 1.7.0 | F7, puis F13 | selon la décision 1 |
+
+Le reste du lot 0 passe en premier : il est petit et ferme les défauts connus.
+
+## Points d'attention
+
+- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses, icônes, densité) est à reporter là-bas ; le reste va dans `view/admin`.
+- **`prod.bundle` date de Vaadin 25.2.7.** Il ne correspond plus à la 25.4.1 : chaque construction de production recompile l'interface.
+- **vaadinUi peut rester en 3.3.3** pour tous les lots. Deux ajouts l'amélioreraient, sans être nécessaires : un écouteur de sélection sur `TabLayout` et une hauteur automatique sur `GridTable`.
+- **Tester sans risque** : `ProgramData` et `T9_DATA_DIR` vers un dossier jetable, port en argument, entrées DNS décochées. Rien ne part alors vers Cloudflare.
+
+## Prism v2
+
+Prism v2 (`prism-project` : `globalEncrypt-prism`, `-vaadin`, `-rest`, 2.0.3) apporte le chiffrement asymétrique, avec des clés hybrides RSA-4096 et ML-KEM-1024. Une application chiffre avec une clé publique, qu'elle peut garder 7 jours sans joindre Prism ; pour déchiffrer, il faut toujours Prism. T9 a déjà `vector`, qui sert à s'y connecter.
+
+| Où dans T9 | Aujourd'hui | Avec Prism |
+|---|---|---|
+| Sauvegardes de la base (F8, F9) | chiffrées avec le mot de passe de la base, gardé sur la même machine ; restaurables seulement sur cette installation | un fichier volé ne s'ouvre pas sans Prism ; elles se restaurent sur une autre machine qui a accès à la même zone |
+| Jetons Cloudflare | dans la base chiffrée | possible, mais le moteur les lit à chaque cycle : Prism arrêté, plus de mise à jour |
+| Export d'un compte (F1) | — | sans intérêt : son titulaire doit pouvoir le lire |
+
+Relire une vieille sauvegarde est possible, avec un geste :
+
+- Une clé remplacée n'est pas supprimée, elle cesse d'être acceptée : après 8 jours au moins pour une clé hybride, plus si on le règle. Ses anciennes versions restent dans le coffre tant que personne ne les détruit.
+- Pour ouvrir une sauvegarde plus ancienne, un administrateur de Prism accepte de nouveau ces versions pour quelques heures (écran « Clés », ou `acceptReplacedKeys` en Java). L'API REST ne le permet pas, et T9 ne peut pas le faire seul.
+- Passer une sauvegarde à la clé en service demande de la déchiffrer puis de la rechiffrer en entier (`decryptHybridFile`, `encryptHybridFile` de `vector`), tant que l'ancienne version est acceptée.
+
+Limites à connaître :
+
+- La protection vaut pour un fichier volé. Un T9 piraté pendant qu'il tourne peut demander l'ouverture à Prism.
+- Sans le coffre de Prism (OpenBao) ni sa photo, ces sauvegardes sont perdues. La photo se garde ailleurs que sur la machine sauvegardée.
+- Détruire les anciennes versions d'une clé rend illisibles les sauvegardes faites avec elles.
+
+Lu dans la documentation et le code de Prism 2.0.3, avec les précisions de la session Prism ; pas essayé avec T9.
+
+## À décider
+
+1. **Un espace pour les titulaires (F7) ?** T9 est décrit comme « réservé au développement », mais l'écran de connexion propose « Créer un compte » et l'inscription promet de pouvoir revenir sur ses choix. Proposition : oui, une page simple au lot 5. Sinon, corriger ce texte et fermer l'inscription.
+2. **Quelle alerte sortante (F5) ?** Webhook ou courriel. Proposition : le webhook, qui ne demande pas de serveur de messagerie.
+3. **Combien de temps garder l'historique des adresses (F6) ?** Proposition : un an, comme l'audit.
+4. **Prism v2 pour les sauvegardes ?** Proposition : oui, au lot 4, si la photo du coffre est gardée ailleurs et si quelqu'un peut accepter les anciennes clés le jour d'une restauration. Pas pour les jetons, tant que le moteur doit tourner sans Prism.

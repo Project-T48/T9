@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static com.projectt48.T9.service.InternalSettingService.listeningOn;
 import static com.projectt48.T9.service.InternalSettingService.loadConfiguration;
 
 public class TomcatServer implements Server {
@@ -39,6 +40,7 @@ public class TomcatServer implements Server {
             return;
         }
 
+        listeningOn(tomcat.getConnector().getLocalPort());
         LOGGER.info("Application started with URL {}.", DEFAULT_HOST + ":" + port + DEFAULT_CONTEXT_PATH);
         LOGGER.info("Hit Ctrl + D or C to stop it...");
         tomcat.getServer().await();

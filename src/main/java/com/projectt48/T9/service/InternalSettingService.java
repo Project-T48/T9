@@ -14,6 +14,22 @@ import com.projectt48.T9.records.InternalSetting;
  */
 public class InternalSettingService {
 
+    /** 0 tant que le serveur embarqué n'écoute pas — ou toujours, dans un conteneur qui n'est pas le sien. */
+    private static volatile int listeningPort;
+
+    /** Appelé par le serveur embarqué, une fois son port ouvert. */
+    public static void listeningOn(int port) {
+        listeningPort = port;
+    }
+
+    /**
+     * Le port réellement ouvert, pour l'affichage, ou « — » s'il n'est pas connu. Celui de la section
+     * {@code server} n'est qu'une demande : un port passé en argument au lancement l'emporte.
+     */
+    public static String listeningPortText() {
+        return listeningPort > 0 ? String.valueOf(listeningPort) : "—";
+    }
+
     public static InternalSetting loadConfiguration() {
         return T9ConfigStore.store().active(T9ConfigStore.SERVER);
     }

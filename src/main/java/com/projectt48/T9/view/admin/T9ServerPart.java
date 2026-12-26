@@ -57,7 +57,7 @@ public final class T9ServerPart extends Composite<VerticalLayout> {
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
         form.add(rules.createTitle(context.translate("T9PanelServer")),
-                rules.createRuleLabelLeft(context.translate("T9PanelActivePort") + " : " + active.portServer()));
+                rules.createRuleLabelLeft(context.translate("T9PanelActivePort") + " : " + InternalSettingService.listeningPortText()));
         pending.ifPresent(value -> form.add(rules.createRuleLabelGuidelineGrey(
                 context.translate("CsBannerPending") + " server — " + context.translate("T9PanelPort") + " " + value.portServer())));
 

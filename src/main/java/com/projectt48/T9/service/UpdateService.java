@@ -85,9 +85,15 @@ public class UpdateService {
     }
 
     private Countdown snapshot() {
-        final int freeze = engineSetting().freezeSeconds();
-        final boolean anyFrozen = timeRemaining.values().stream().anyMatch(t -> t <= freeze);
+        final DdnsEngineSetting engine = engineSetting();
+        final boolean anyFrozen = timeRemaining.entrySet().stream()
+                .anyMatch(entry -> isFrozen(engine, entry.getKey(), entry.getValue()));
         return new Countdown(new ConcurrentHashMap<>(timeRemaining), new ConcurrentHashMap<>(cycleDurationSeconds), anyFrozen);
+    }
+
+    private boolean isFrozen(DdnsEngineSetting engine, String idUser, long remaining) {
+        final Long cycle = cycleDurationSeconds.get(idUser);
+        return cycle != null && remaining <= engine.freezeSecondsFor(cycle);
     }
 
     // ==========================================================================
@@ -214,7 +220,7 @@ public class UpdateService {
 
                 timeRemaining.put(idUser, newTime);
 
-                if (newTime <= engine.freezeSeconds()) anyFrozen = true;
+                if (isFrozen(engine, idUser, newTime)) anyFrozen = true;
                 if (newTime == engine.preparingSeconds()) changeStatus(SyncState.PREPARING);
                 if (newTime <= 0) usersToSync.add(idUser);
             }
