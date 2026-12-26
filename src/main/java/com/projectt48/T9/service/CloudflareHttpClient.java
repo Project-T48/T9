@@ -36,8 +36,10 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class CloudflareHttpClient {
 
@@ -46,6 +48,9 @@ public class CloudflareHttpClient {
     /** Enregistrements par page de lecture de la zone, et garde-fou contre un nombre de pages aberrant. */
     private static final int PAGE_SIZE = 100;
     private static final int MAX_PAGES = 10_000;
+
+    /** L'adresse de l'API. Seuls les tests la remplacent, par un serveur local. */
+    static String zonesUrl = InternalString.urlVerifyCloudFlare.getValue();
 
     /**
      * Un client pour tout le processus. Chaque requête créait le sien, jamais fermé : ses fils et son
@@ -86,7 +91,7 @@ public class CloudflareHttpClient {
 
     /** Le code HTTP de la lecture de la zone : 2xx si le jeton y donne accès. */
     public static int verifyCloudFlare(@Nonnull String token, @Nonnull String zoneId, int timeout) throws Exception {
-        return exchange(InternalString.urlVerifyCloudFlare.getValue() + zoneId, token, "GET", null, timeout).statusCode();
+        return exchange(zonesUrl + zoneId, token, "GET", null, timeout).statusCode();
     }
 
     public static DnsList getInfoCloudFlare(IpSupport type, boolean domainOnly, @NotNull CloudflareConf cloudflareConf, int timeout) throws Exception {
@@ -200,8 +205,9 @@ public class CloudflareHttpClient {
      *
      * <p>Rend un résultat typé et non plus un texte : un refus de Cloudflare (403 jeton révoqué, 429
      * quota, 400 contenu refusé) ou une adresse publique introuvable pour un type que l'entrée doit
-     * maintenir sont des échecs. Un nom absent de la zone, sous quelque forme que ce soit, est une
-     * désynchronisation : l'entrée affichée n'existe plus chez Cloudflare.
+     * maintenir sont des échecs. Un nom absent de la zone, ou qui n'y a plus aucun enregistrement du type
+     * suivi — remplacé par un CNAME, par exemple —, est une désynchronisation : rien n'y est à jour, et
+     * l'entrée passait pour l'être.
      */
     public DnsUpdateResult update(DnsEntry info, CloudflareConf cloudflareConf, boolean createEntry, String ipA, String ipAAAA) throws Exception {
         final String token = cloudflareConf.getTokenAuth();
@@ -223,6 +229,8 @@ public class CloudflareHttpClient {
 
         final IpSupport ipSupport = info.getIpSupport();
         final List<String> existingTypes = new ArrayList<>();
+        final Set<RecordType> records = new LinkedHashSet<>();
+        boolean followedFound = false;
         final List<String> done = new ArrayList<>();
         final List<String> errors = new ArrayList<>();
 
@@ -235,34 +243,45 @@ public class CloudflareHttpClient {
             existingTypes.add(remoteType);
 
             final boolean isA = "A".equals(remoteType);
-            final boolean maintained = (isA && supports(ipSupport, IpSupport.IPV4))
-                    || ("AAAA".equals(remoteType) && supports(ipSupport, IpSupport.IPV6));
-            if (!maintained) continue;
+            final boolean isAAAA = "AAAA".equals(remoteType);
+            if (!isA && !isAAAA) continue;
 
+            final String remoteIp = jsonRecord.getString("content");
             final String targetIp = isA ? ipA : ipAAAA;
-            if (targetIp == null || targetIp.isEmpty()) {
-                errors.add(remoteType + " : adresse " + (isA ? "IPv4" : "IPv6") + " publique introuvable");
-                continue;
+            String kept = remoteIp;
+            if (supports(ipSupport, isA ? IpSupport.IPV4 : IpSupport.IPV6)) {
+                followedFound = true;
+                if (targetIp == null || targetIp.isEmpty()) {
+                    errors.add(remoteType + " : adresse " + (isA ? "IPv4" : "IPv6") + " publique introuvable");
+                } else if (!sameAddress(targetIp, remoteIp)) {
+                    final JSONObject payload = new JSONObject();
+                    payload.put("content", targetIp);
+                    final String resultUpdate = sendRequest(recordsUrl + "/" + jsonRecord.getString("id"), token, "PATCH", payload.toString(), REQUEST_TIMEOUT_MS);
+                    if (resultUpdate.matches("\\d+")) {
+                        errors.add(remoteType + " : mise à jour refusée, HTTP " + resultUpdate);
+                    } else {
+                        done.add(remoteType + " → " + targetIp);
+                        kept = targetIp;
+                    }
+                }
             }
-            if (sameAddress(targetIp, jsonRecord.getString("content"))) continue;
-
-            final JSONObject payload = new JSONObject();
-            payload.put("content", targetIp);
-            final String resultUpdate = sendRequest(recordsUrl + "/" + jsonRecord.getString("id"), token, "PATCH", payload.toString(), REQUEST_TIMEOUT_MS);
-            if (resultUpdate.matches("\\d+")) errors.add(remoteType + " : mise à jour refusée, HTTP " + resultUpdate);
-            else done.add(remoteType + " mis à jour");
+            records.add(new RecordType(remoteType, kept));
         }
 
         // Section de création d'entrées manquantes si activé
         if (createEntry) {
-            createMissing(existingTypes, "AAAA", ipAAAA, ipSupport, IpSupport.IPV6, info, token, recordsUrl, done, errors);
-            createMissing(existingTypes, "A", ipA, ipSupport, IpSupport.IPV4, info, token, recordsUrl, done, errors);
+            createMissing(existingTypes, "AAAA", ipAAAA, ipSupport, IpSupport.IPV6, info, token, recordsUrl, records, done, errors);
+            createMissing(existingTypes, "A", ipA, ipSupport, IpSupport.IPV4, info, token, recordsUrl, records, done, errors);
         }
 
+        final List<RecordType> now = List.copyOf(records);
         if (!errors.isEmpty()) {
-            return DnsUpdateResult.failed(String.join(" ; ", errors) + (done.isEmpty() ? "" : " (" + String.join(", ", done) + ")"));
+            return DnsUpdateResult.failed(String.join(" ; ", errors) + (done.isEmpty() ? "" : " (" + String.join(", ", done) + ")"),
+                    now, !done.isEmpty());
         }
-        return done.isEmpty() ? DnsUpdateResult.unchanged() : DnsUpdateResult.updated(String.join(", ", done));
+        if (!done.isEmpty()) return DnsUpdateResult.updated(String.join(", ", done), now);
+        return followedFound ? DnsUpdateResult.unchanged(now)
+                : DnsUpdateResult.desynchronized(info.getSubDomainName() + " n'a plus d'enregistrement du type suivi chez Cloudflare : rechargez la zone");
     }
 
     /**
@@ -282,7 +301,7 @@ public class CloudflareHttpClient {
 
     // Création d'un type d'enregistrement absent (POST)
     private void createMissing(List<String> existingTypes, String type, String ip, IpSupport currentSupport, IpSupport targetSupport,
-                               DnsEntry info, String token, String urlCreate, List<String> done, List<String> errors) throws Exception {
+                               DnsEntry info, String token, String urlCreate, Set<RecordType> records, List<String> done, List<String> errors) throws Exception {
         if (existingTypes.contains(type) || !supports(currentSupport, targetSupport)) return;
         if (ip == null || ip.isEmpty()) {
             errors.add("création " + type + " impossible : adresse publique introuvable");
@@ -295,8 +314,12 @@ public class CloudflareHttpClient {
         payload.put("ttl", cloudflareTtl(info.getTtl()));
 
         final String resultCreate = sendRequest(urlCreate, token, "POST", payload.toString(), REQUEST_TIMEOUT_MS);
-        if (resultCreate.matches("\\d+")) errors.add("création " + type + " refusée : HTTP " + resultCreate);
-        else done.add(type + " créé");
+        if (resultCreate.matches("\\d+")) {
+            errors.add("création " + type + " refusée : HTTP " + resultCreate);
+        } else {
+            done.add(type + " créé → " + ip);
+            records.add(new RecordType(type, ip));
+        }
     }
 
     /**
@@ -319,7 +342,7 @@ public class CloudflareHttpClient {
     }
 
     private static String zoneUrl(CloudflareConf conf) {
-        return InternalString.urlVerifyCloudFlare.getValue() + conf.getZoneId();
+        return zonesUrl + conf.getZoneId();
     }
 
     private static JsonObject json(String response) {

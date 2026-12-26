@@ -110,9 +110,6 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
             entryTabs.setActiveIndex(menu.indexOf(shown.entry()));
             if (pageTabs != null) pageTabs.setActiveIndex(shown.entry().pages().indexOf(shown.page()));
         }
-        // sur un téléphone, le menu est une barre plus large que l'écran : une adresse peut ouvrir un onglet qu'on n'y voit pas
-        entryTabs.getElement().executeJs("requestAnimationFrame(() => this.querySelectorAll('.tabsLabel.active')"
-                + ".forEach(tab => tab.scrollIntoView({block: 'nearest', inline: 'nearest'})))");
         // la page précédente a pu déposer un changement
         banner.removeAll();
         banner.add(new ConfigBanner(context));
@@ -198,17 +195,16 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
     }
 
     private <T> void fill(TabLayout<T> tabs, List<T> items, T opening) {
-        // vaadinUi arrête un onglet à 1024 px et le fait défiler : avec la page, deux ou trois barres côte à côte
-        tabs.getElement().getChildren()
-                .filter(part -> part.getClassList().contains("tabsPanels"))
-                .forEach(panels -> panels.getStyle().set("max-height", "none"));
         filling = true;
         tabs.add(items);
         tabs.setActiveIndex(items.indexOf(opening));
         filling = false;
     }
 
-    /** Le contenu d'une entrée. {@code TabLayout} le demande à chaque ouverture : c'est le seul signe d'un onglet choisi. */
+    /**
+     * Le contenu d'une entrée. {@code TabLayout} le demande à chaque ouverture, avant de prévenir du choix :
+     * la navigation part d'ici pour que T10 revérifie le droit d'accès sans qu'une page refusée soit construite.
+     */
     private Component open(PanelEntry entry) {
         pageTabs = null;
         if (entry != shown.entry() && !choose(entry, entry.pages().getFirst())) return new Div();
@@ -240,9 +236,7 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
     /** Une page en panne s'affiche en panne, sans emporter le centre. */
     private Component build(PanelPage page) {
         try {
-            final Component content = page.factory().apply(context);
-            content.getElement().getStyle().set("max-height", "none");
-            return content;
+            return page.factory().apply(context);
         } catch (RuntimeException failure) {
             LOG.log(System.Logger.Level.WARNING, "page " + page.titleKey() + " en échec", failure);
             return new Span(context.line("CsPageError", failure.getMessage()));

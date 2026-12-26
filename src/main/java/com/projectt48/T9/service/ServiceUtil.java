@@ -64,6 +64,7 @@ public class ServiceUtil {
                     String cleanedIp = response.body().trim();
                     // Validation du format avant validation finale : un fournisseur peut renvoyer du HTML
                     if (isValidIpFormat(cleanedIp, ipv4)) {
+                        HistoryService.addressSeen(ipv4, cleanedIp);
                         return cleanedIp;
                     }
                 }

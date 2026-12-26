@@ -2,6 +2,7 @@ package com.projectt48.T9.view.admin;
 
 import com.projectt48.T9.enums.RegisterNormalised;
 import com.projectt48.T9.model.CloudflareConf;
+import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.model.Register;
 import com.projectt48.T9.service.CloudflareConfigService;
@@ -10,6 +11,8 @@ import com.projectt48.T9.service.RegisterService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
 import com.projectt48.vaadinUi.components.feedback.EmptyState;
+import com.projectt48.vaadinUi.components.feedback.StatusBadge;
+import com.projectt48.vaadinUi.components.feedback.Tone;
 import com.projectt48.vaadinUi.components.form.ButtonClass;
 import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.form.LabelPosition;
@@ -25,6 +28,7 @@ import com.vaadin.flow.component.select.Select;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.projectt48.T9.service.DnsConfigurationService.getAllConfigurationDNS;
 
@@ -34,7 +38,7 @@ import static com.projectt48.T9.service.DnsConfigurationService.getAllConfigurat
  */
 public final class T9RegistrarsPart extends Composite<VerticalLayout> {
 
-    private record ConfRow(RegisterNormalised registrar, String idConf, String domain, String zone, int dnsCount) {
+    private record ConfRow(RegisterNormalised registrar, String idConf, String domain, String zone, List<DnsEntry> entries) {
     }
 
     private final PanelContext context;
@@ -47,10 +51,11 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
         this.grid = context.table();
         getContent().setPadding(false);
 
-        grid.addDynamicColumn(context.translate("T9PanelColRegistrar"), row -> row.registrar().getValue().getName());
+        grid.addDynamicColumn(context.translate("T9PanelColRegistrar"), row -> row.registrar().getValue().getName(), "100px");
         grid.addDynamicColumn(context.translate("T9PanelDomain"), ConfRow::domain);
-        grid.addDynamicColumn(context.translate("T9PanelColZone"), ConfRow::zone);
-        grid.addDynamicColumn(context.translate("T9PanelColDnsCount"), row -> String.valueOf(row.dnsCount()));
+        grid.addDynamicColumn(context.translate("T9PanelColZone"), ConfRow::zone, "110px");
+        grid.addDynamicColumn(context.translate("T9PanelColDnsCount"), row -> String.valueOf(row.entries().size()), "110px");
+        grid.addComponentColumn(context.translate("registerState"), this::state);
         grid.addComponentColumn(context.translate("CsColActions"), this::actions);
         grid.setEmptyState(EmptyState.builder(context.translate("T9PanelRegistrarsEmpty")).compact(true).build());
 
@@ -89,17 +94,24 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
                     rows.add(new ConfRow(registrar, idConf,
                             dns == null || dns.getNameDomain().isEmpty() ? idConf : dns.getNameDomain(),
                             conf == null ? "" : conf.getZoneId(),
-                            dns == null ? 0 : dns.getDnsList().size()));
+                            dns == null ? List.of() : dns.getDnsList()));
                 }
             }
             grid.setItems(rows);
         });
     }
 
+    private StatusBadge state(ConfRow row) {
+        final List<DnsEntry> followed = row.entries().stream().filter(DnsEntry::isDomainVerified).toList();
+        final long failing = followed.stream().filter(T9DnsGrid::needsAttention).count();
+        if (failing > 0) return new StatusBadge(context.line("T9PanelOverviewFailing", failing), Tone.ERROR);
+        return followed.isEmpty() ? new StatusBadge(context.translate("T9PanelOverviewNoneFollowed"), Tone.NEUTRAL)
+                : new StatusBadge(context.translate("T9PanelOverviewNoFailure"), Tone.SUCCESS);
+    }
+
     private HorizontalLayout actions(ConfRow row) {
         final HorizontalLayout actions = new HorizontalLayout(
-                PanelDialogs.button(context.translate("T9PanelShowDns"), () -> context.attempt(() ->
-                        PanelDialogs.open(context, row.domain(), new T9DnsGrid(context, user.getValue(), row.idConf())))));
+                PanelDialogs.button(context.translate("T9PanelShowDns"), () -> context.attempt(() -> showEntries(row))));
         if (row.registrar() == RegisterNormalised.CloudFlare) {
             actions.add(PanelDialogs.button(context.translate("T9PanelEditConfiguration"), () -> edit(row)));
         }
@@ -116,22 +128,21 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
             return;
         }
         final String idUser = user.getValue();
-        final CloudflareRegisterForm form = new CloudflareRegisterForm(registrar.getValue().getIdRegister());
-        final Popup popup = PanelDialogs.open(context, context.translate("T9PanelAddConfiguration") + " " + registrar.getValue().getName(), form);
-        form.setFormSubmitListener(data -> context.attempt(() -> {
-            final CloudflareConfigService.Result result = cloudflare.create(idUser, data.getZoneId(), data.getTokenAuth());
-            switch (result.outcome()) {
-                case CREATED -> {
-                    context.audit("registrar.create", result.idConf(), idUser + " — " + registrar.getValue().getName());
+        final AtomicReference<Popup> popup = new AtomicReference<>();
+        popup.set(PanelDialogs.open(context, context.translate("T9PanelAddConfiguration") + " " + registrar.getValue().getName(),
+                new CloudflareDomainWizard(context, idUser, idConf -> {
+                    context.audit("registrar.create", idConf, idUser + " — " + registrar.getValue().getName());
                     PanelDialogs.notify(context.translate("otherSnackbarConfCreated"), true);
-                    popup.close();
+                    popup.get().close();
                     refresh();
-                }
-                case ALREADY_EXISTS -> PanelDialogs.notify(context.translate("otherSnackbarConfExists"), false);
-                case INVALID_CREDENTIALS -> PanelDialogs.notify(context.translate("otherSnackbarErrorIdentifier"), false);
-                default -> PanelDialogs.notify(context.translate("otherSnackbarErrorCritical"), false);
-            }
-        }));
+                })));
+    }
+
+    /** Les entrées du domaine, dans une fenêtre : la liste se relit à sa fermeture, elles ont pu y changer. */
+    private void showEntries(ConfRow row) {
+        final T9DnsGrid entries = new T9DnsGrid(context, user.getValue(), row.idConf());
+        entries.addDetachListener(event -> refresh());
+        PanelDialogs.open(context, row.domain(), entries);
     }
 
     private void edit(ConfRow row) {
@@ -151,6 +162,7 @@ public final class T9RegistrarsPart extends Composite<VerticalLayout> {
                     PanelDialogs.notify(context.translate("otherSnackbarConfEditSucess"), true);
                     popup.close();
                     refresh();
+                    if (!result.changes().isEmpty()) T9DnsGrid.showChanges(context, result.changes());
                 }
                 case NOT_FOUND -> PanelDialogs.notify(context.translate("otherSnackbarConfNoExist"), false);
                 case INVALID_CREDENTIALS -> PanelDialogs.notify(context.translate("otherSnackbarErrorIdentifier"), false);

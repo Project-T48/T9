@@ -2,8 +2,6 @@ package com.projectt48.T9.view.admin;
 
 import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.view.panel.PanelContext;
-import com.projectt48.T9.view.panel.PanelDialogs;
-import com.projectt48.vaadinUi.components.form.ButtonClass;
 import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.form.LabelPosition;
 import com.projectt48.vaadinUi.components.form.row.SelectRow;
@@ -17,11 +15,11 @@ import java.util.List;
 
 import static com.projectt48.T9.service.DnsConfigurationService.getAllConfigurationDNS;
 import static com.projectt48.T9.service.DnsConfigurationService.getAllIdConf;
-import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
 
 /**
  * Les entrées DNS d'un utilisateur, domaine par domaine : suivi, type d'adresse, état de
- * synchronisation, et mise à jour immédiate. Reprend la grille de l'ancien écran d'enregistrement.
+ * synchronisation, et mise à jour du seul domaine affiché. Tous les mettre à jour est un geste du moteur,
+ * sur sa page.
  */
 public final class T9DnsEntriesPart extends Composite<VerticalLayout> {
 
@@ -48,13 +46,6 @@ public final class T9DnsEntriesPart extends Composite<VerticalLayout> {
         form.add(new Rules().createTitle(context.translate("T9PanelDns")),
                 new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user).setLabelPosition(LabelPosition.ASIDE),
                 new SelectRow<>(context.translate("T9PanelDomain"), context.translate("T9PanelDomainHelp"), domain).setLabelPosition(LabelPosition.ASIDE));
-        form.createMultiColumnRow(
-                PanelDialogs.action(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh),
-                PanelDialogs.action(context.translate("T9PanelEngineForce"), ButtonClass.buttonBlue, () -> context.attempt(() -> {
-                    getInstanceUpdateService().forceImmediateUpdate();
-                    context.audit("ddns.force", "engine", "console");
-                    PanelDialogs.notify(context.translate("T9PanelEngineForced"), true);
-                })));
         form.add(gridHolder);
         getContent().add(form);
 

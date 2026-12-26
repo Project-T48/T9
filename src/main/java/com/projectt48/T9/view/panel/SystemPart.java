@@ -49,8 +49,6 @@ public final class SystemPart extends Composite<VerticalLayout> {
                 .add(context.translate("CsSystemConfigRoot"), context.store().root().toString())
                 .add(context.translate("CsSystemSnapshotRoot"), context.snapshots().directory().toString());
         if (context.store().audit() != null) facts.add(context.translate("CsSystemAuditRoot"), context.store().audit().directory().toString());
-        // un chemin n'a pas d'espace où passer à la ligne
-        facts.getStyle().set("overflow-wrap", "anywhere");
         form.add(facts);
 
         form.add(rules.createRuleGuideLine());

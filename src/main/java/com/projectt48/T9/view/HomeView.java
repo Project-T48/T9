@@ -70,7 +70,7 @@ public class HomeView extends Composite<VerticalLayout> implements BeforeEnterOb
         card.getStyle().set("text-align", "center");
         card.add(rules.createTitle(t("homeTitle")),
                 new Paragraph(t("homeText")),
-                // dans un bloc : posé seul dans la carte, le badge en prend toute la largeur
+                // dans un bloc, pour être centré comme le texte
                 new Div(new StatusBadge(t("homeRunning"), Tone.SUCCESS)),
                 entrance());
         rules.createRuleCenter(card);

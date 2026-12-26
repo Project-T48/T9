@@ -15,6 +15,7 @@ import com.projectt48.logFacility.LogAPI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -51,6 +52,15 @@ public class UpdateService {
      * sur les mêmes utilisateurs. Un indicateur neuf à chaque démarrage.
      */
     private volatile AtomicBoolean cycleInFlight = new AtomicBoolean();
+
+    /**
+     * Les domaines en cours de traitement. Le cycle et une mise à jour demandée peuvent viser le même : à
+     * deux, ils créeraient deux fois un enregistrement manquant. Le second venu passe son tour.
+     */
+    private final Set<String> domainsInProgress = ConcurrentHashMap.newKeySet();
+
+    /** Ce que devient une mise à jour demandée pour un domaine. */
+    public enum DomainUpdate { STARTED, ALREADY_RUNNING, USER_INACTIVE }
 
     private UpdateService() {
     }
@@ -315,6 +325,20 @@ public class UpdateService {
     }
 
     private void syncConfiguration(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {
+        if (!domainsInProgress.add(idConf)) return;
+        try {
+            syncEntries(idUser, idConf, setting, ipV4, ipV6, cancelled);
+        } finally {
+            finishDomain(idConf);
+        }
+    }
+
+    private void finishDomain(String idConf) {
+        domainsInProgress.remove(idConf);
+        notifyListeners(l -> l.onDomainFinished(idConf));
+    }
+
+    private void syncEntries(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {
         final String idRegisterNormalised = RegisterService.getIdRegister(idUser, idConf);
         if (idRegisterNormalised == null) return; // configuration retirée depuis le chargement des domaines
 
@@ -349,6 +373,27 @@ public class UpdateService {
                 LogAPI.error(CHANNEL, "mise à jour immédiate de " + idConf + " en échec", e);
             }
         });
+    }
+
+    /**
+     * Met à jour un seul domaine, tout de suite et hors cycle, que le moteur tourne ou non : les autres
+     * domaines et l'échéance du compte ne bougent pas. Le résultat arrive par les écouteurs.
+     */
+    public DomainUpdate updateDomainNow(String idUser, String idConf) {
+        if (!UserServiceStatus.userEnabled.equals(ServiceUserService.getUserStatus(idUser))) return DomainUpdate.USER_INACTIVE;
+        if (!domainsInProgress.add(idConf)) return DomainUpdate.ALREADY_RUNNING;
+        Thread.ofVirtual().name("dns-on-demand-" + idConf).start(() -> {
+            try {
+                final ServiceUtil lookup = new ServiceUtil();
+                syncEntries(idUser, idConf, getConfigurationSetting(idUser),
+                        lookup.fetchPublicIp(idUser, true), lookup.fetchPublicIp(idUser, false), () -> false);
+            } catch (RuntimeException e) {
+                LogAPI.error(CHANNEL, "mise à jour demandée de " + idConf + " en échec", e);
+            } finally {
+                finishDomain(idConf);
+            }
+        });
+        return DomainUpdate.STARTED;
     }
 
     public synchronized void forceImmediateUpdate() {

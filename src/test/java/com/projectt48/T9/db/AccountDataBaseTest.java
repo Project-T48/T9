@@ -4,8 +4,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
 import com.projectt48.T9.enums.IpSupport;
+import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.Register;
+import com.projectt48.T9.records.EntryChange;
 import com.projectt48.T9.service.UpdateService;
 import com.projectt48.T9.service.UserLifecycleService;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,15 +63,16 @@ class AccountDataBaseTest {
         entry.subDomainName = "www." + idUser + ".test";
         entry.ipSupport = IpSupport.IPV4_AND_IPV6;
         dns.saveDns(idUser, idConf, entry);
+        new HistoryDataBase().insertChange(new EntryChange(idUser, entry.subDomainName, SyncState.SYNCED, "A → 192.0.2.1", 1));
     }
 
     @Test
     void everyRowOfTheAccountGoesAndNoneOfAnother() throws SQLException {
         final Map<String, Integer> bobBefore = rows(BOB);
-        assertEquals(6, bobBefore.size(), "les six tables de T9 : " + bobBefore);
+        assertEquals(7, bobBefore.size(), "les sept tables de T9 : " + bobBefore);
         assertTrue(bobBefore.values().stream().allMatch(count -> count == 1), bobBefore.toString());
 
-        assertEquals(6, new AccountDataBase().deleteAccount(ALICE));
+        assertEquals(7, new AccountDataBase().deleteAccount(ALICE));
 
         assertTrue(rows(ALICE).values().stream().allMatch(count -> count == 0), rows(ALICE).toString());
         assertEquals(bobBefore, rows(BOB));
@@ -110,7 +113,7 @@ class AccountDataBaseTest {
         final String export = UserLifecycleService.exportUser(ALICE);
         final JsonObject data = JsonParser.parseString(export).getAsJsonObject().getAsJsonObject("data");
 
-        assertEquals(6, data.size(), "une partie par table : " + export);
+        assertEquals(7, data.size(), "une partie par table : " + export);
         data.asMap().forEach((part, rows) -> assertEquals(1, rows.getAsJsonArray().size(), part));
         assertEquals("www.alice.test", data.getAsJsonArray("entries").get(0).getAsJsonObject().get("name").getAsString());
         assertFalse(export.contains("jeton de"), "un jeton est un secret : " + export);

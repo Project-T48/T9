@@ -4,6 +4,8 @@ import com.projectt48.T9.enums.Length;
 import com.projectt48.T9.functions.IdUtil;
 import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.records.DnsUpdateResult;
+import com.projectt48.T9.records.PublicAddress;
+import com.projectt48.T9.records.ZoneChanges;
 
 import com.projectt48.T9.enums.RegisterNormalised;
 import com.projectt48.T9.service.CloudflareHttpClient;
@@ -12,40 +14,75 @@ import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.CloudflareConf;
 import jakarta.validation.constraints.NotNull;
 
+import java.util.List;
+
 public class CloudflareConfigService implements ConfigurationService<CloudflareConf> {
 
     /** Délai des appels à l'API Cloudflare lors de la création ou de la modification d'une configuration. */
     public static final int REGISTRAR_TIMEOUT_MS = 30_000;
 
     public enum Outcome {
-        CREATED, UPDATED, ALREADY_EXISTS, NOT_FOUND, INVALID_CREDENTIALS
-    }
-
-    /** @param idConf la configuration créée, modifiée ou déjà existante ; {@code null} sinon */
-    public record Result(Outcome outcome, String idConf) {
+        READ, CREATED, UPDATED, ALREADY_EXISTS, NOT_FOUND, INVALID_CREDENTIALS
     }
 
     /**
-     * Crée une configuration : vérifie les identifiants auprès de Cloudflare, refuse une zone déjà
-     * enregistrée, puis enregistre la zone, ses entrées DNS et la configuration.
+     * @param idConf  la configuration créée, modifiée ou déjà existante ; {@code null} sinon
+     * @param changes ce que le rechargement de la zone a changé dans T9 ; {@code null} s'il n'a pas eu lieu
      */
-    public Result create(@NotNull String idUser, @NotNull String zoneId, @NotNull String token) {
+    public record Result(Outcome outcome, String idConf, ZoneChanges changes) {
+
+        private static Result of(Outcome outcome, String idConf) {
+            return new Result(outcome, idConf, null);
+        }
+    }
+
+    /**
+     * Une zone lue chez Cloudflare, rien n'étant encore enregistré.
+     *
+     * @param records ses entrées ; {@code null} si {@code outcome} n'est pas {@link Outcome#READ}
+     */
+    public record Zone(Outcome outcome, CloudflareConf conf, DnsList records) {
+    }
+
+    /**
+     * Lit une zone pour la proposer : vérifie les identifiants, refuse une zone déjà enregistrée. Seules les
+     * entrées qui mènent à une adresse que cette machine a déjà eue sont proposées au suivi : les autres
+     * mènent peut-être ailleurs, et T9 remplacerait leur adresse.
+     */
+    public Zone read(@NotNull String idUser, @NotNull String zoneId, @NotNull String token) {
         final CloudflareConf conf = new CloudflareConf();
         conf.setIdRegister(getTargetRegisterId());
         conf.setZoneId(zoneId.trim());
         conf.setTokenAuth(token.trim());
         try {
-            if (!credentialsAccepted(conf)) return new Result(Outcome.INVALID_CREDENTIALS, null);
-            final String existing = findExistingConfigId(idUser, conf);
-            if (existing != null) return new Result(Outcome.ALREADY_EXISTS, existing);
+            if (!credentialsAccepted(conf)) return new Zone(Outcome.INVALID_CREDENTIALS, conf, null);
+            if (findExistingConfigId(idUser, conf) != null) return new Zone(Outcome.ALREADY_EXISTS, conf, null);
+
+            final DnsList records = zoneRecords(idUser, conf);
+            final List<PublicAddress> ours = HistoryService.addresses();
+            for (DnsEntry entry : records.getDnsList()) {
+                entry.setDomainVerified(entry.getRecordTypeList().stream().anyMatch(record -> ours.stream()
+                        .anyMatch(address -> CloudflareHttpClient.sameAddress(address.address(), record.recordValue()))));
+            }
+            return new Zone(Outcome.READ, conf, records);
+        } catch (Exception e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
+    /** Enregistre une zone lue, avec les choix faits sur ses entrées. Une zone enregistrée entre-temps est refusée. */
+    public Result create(@NotNull String idUser, @NotNull Zone zone) {
+        try {
+            final String existing = findExistingConfigId(idUser, zone.conf());
+            if (existing != null) return Result.of(Outcome.ALREADY_EXISTS, existing);
 
             final String idConf = IdUtil.generate(Length.idMedium);
             final RegisterNormalisedService<CloudflareConf> registrar = new RegisterNormalisedService<>(RegisterNormalised.CloudFlare);
-            registrar.createConfigurationDNS(idUser, idConf, conf, zoneRecords(idUser, conf));
-            registrar.setConfigurationConf(idUser, idConf, conf);
+            registrar.createConfigurationDNS(idUser, idConf, zone.conf(), zone.records());
+            registrar.setConfigurationConf(idUser, idConf, zone.conf());
             // tout est enregistré : la première mise à jour trouve désormais la configuration
             UpdateService.getInstanceUpdateService().updateConfigurationNow(idUser, idConf);
-            return new Result(Outcome.CREATED, idConf);
+            return Result.of(Outcome.CREATED, idConf);
         } catch (Exception e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
@@ -58,17 +95,32 @@ public class CloudflareConfigService implements ConfigurationService<CloudflareC
     public Result update(@NotNull String idUser, @NotNull CloudflareConf conf) {
         try {
             final String idConf = findExistingConfigId(idUser, conf);
-            if (idConf == null) return new Result(Outcome.NOT_FOUND, null);
-            if (!credentialsAccepted(conf)) return new Result(Outcome.INVALID_CREDENTIALS, idConf);
+            if (idConf == null) return Result.of(Outcome.NOT_FOUND, null);
+            if (!credentialsAccepted(conf)) return Result.of(Outcome.INVALID_CREDENTIALS, idConf);
 
             final RegisterNormalisedService<CloudflareConf> registrar = new RegisterNormalisedService<>(RegisterNormalised.CloudFlare);
             // la zone est lue avant d'enregistrer le jeton : une lecture échouée ne laisse pas un jeton
             // neuf associé à des entrées d'avant
             final DnsList records = zoneRecords(idUser, conf);
             registrar.setConfigurationConf(idUser, idConf, conf);
-            registrar.replaceConfigurationDNS(idUser, conf, records);
+            final ZoneChanges changes = registrar.replaceConfigurationDNS(idUser, conf, records);
             UpdateService.getInstanceUpdateService().updateConfigurationNow(idUser, idConf);
-            return new Result(Outcome.UPDATED, idConf);
+            return new Result(Outcome.UPDATED, idConf, changes);
+        } catch (Exception e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
+    /** Recharge les entrées d'une zone avec le jeton en place. */
+    public Result reload(@NotNull String idUser, @NotNull String idConf) {
+        try {
+            final CloudflareConf conf = getConfiguration(idUser, idConf);
+            if (conf == null) return Result.of(Outcome.NOT_FOUND, null);
+            if (!credentialsAccepted(conf)) return Result.of(Outcome.INVALID_CREDENTIALS, idConf);
+            final ZoneChanges changes = new RegisterNormalisedService<CloudflareConf>(RegisterNormalised.CloudFlare)
+                    .replaceConfigurationDNS(idUser, conf, zoneRecords(idUser, conf));
+            UpdateService.getInstanceUpdateService().updateConfigurationNow(idUser, idConf);
+            return new Result(Outcome.UPDATED, idConf, changes);
         } catch (Exception e) {
             throw new IllegalStateException(e.getMessage(), e);
         }

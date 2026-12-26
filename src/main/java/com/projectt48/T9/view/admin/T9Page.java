@@ -32,6 +32,7 @@ public enum T9Page {
     overview(Entry.overview, "", "T9PanelOverview", "gauge-high", T9OverviewPart::new),
     registrars(Entry.domains, "", "T9PanelRegistrars", "globe", T9RegistrarsPart::new),
     dnsEntries(Entry.domains, "entrees-dns", "T9PanelDns", "sitemap", T9DnsEntriesPart::new),
+    dnsHistory(Entry.domains, "historique", "T9PanelHistory", "timeline", T9HistoryPart::new),
     serviceUsers(Entry.accounts, "", "T9PanelUsers", "users", T9ServiceUsersPart::new),
     userSettings(Entry.accounts, "preferences", "T9PanelUserSettings", "sliders", T9UserSettingsPart::new),
     engine(Entry.engine, "", "T9PanelEngineTitle", "gears", T9EnginePart::new),

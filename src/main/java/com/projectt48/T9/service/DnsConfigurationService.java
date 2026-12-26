@@ -45,6 +45,11 @@ public class DnsConfigurationService {
         repository.saveDns(idUser, idDomain, dns);
     }
 
+    /** L'état d'une entrée après son passage dans le moteur ; sans effet si elle a été retirée entre-temps. */
+    static void saveState(String idUser, String idDomain, DnsEntry dns) {
+        repository.saveState(idUser, idDomain, dns);
+    }
+
     public static DnsEntry getConfigurationDNS(@NotNull String idUser, @NotNull String idDomain, @NotNull String idSubDomain) {
         if (idDomain == null || idSubDomain == null || idUser == null || idUser.isEmpty()) return null;
 

@@ -2,17 +2,20 @@ package com.projectt48.T9.service;
 
 import com.projectt48.T9.enums.IpSupport;
 import com.projectt48.T9.enums.RegisterNormalised;
+import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.interfaces.ConfigurationService;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.model.Register;
+import com.projectt48.T9.records.ZoneChanges;
 import com.projectt48.T9.db.DnsListDataBase;
 import com.projectt48.T9.db.RegisterNormalisedDataBase;
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -77,7 +80,10 @@ public class RegisterNormalisedService<T> {
         if (service.findExistingConfigId(idUser, conf) != null) return;
 
         dnsRepository.savePrimaryDomain(idUser, idConf, dns.getNameDomain());
-        dns.getDnsList().forEach(infoDns -> dnsRepository.saveDns(idUser, idConf, infoDns));
+        for (DnsEntry entry : dns.getDnsList()) {
+            if (!entry.isDomainVerified()) leaveUnfollowed(entry);
+            dnsRepository.saveDns(idUser, idConf, entry);
+        }
     }
 
     /**
@@ -87,28 +93,45 @@ public class RegisterNormalisedService<T> {
      * création, dernier état, et type d'adresse tant que les deux types existent chez le registrar. Tout
      * était remplacé par des entrées neuves — cases recochées, types remis par défaut. Les entrées
      * disparues chez le registrar sont retirées.
+     *
+     * <p>Rien ne se met à suivre de soi-même : une entrée découverte ici mène peut-être à un autre serveur,
+     * et la suivre d'office y remplacerait son adresse au cycle suivant.
      */
-    public void replaceConfigurationDNS(String idUser, @NotNull T conf, @NotNull DnsList dns) {
+    public ZoneChanges replaceConfigurationDNS(String idUser, @NotNull T conf, @NotNull DnsList dns) {
         Objects.requireNonNull(conf, "La configuration ne peut pas être nulle");
         Objects.requireNonNull(dns, "La liste DNS ne peut pas être nulle");
-        if (idUser == null || idUser.isEmpty()) return;
+        final String idFind = idUser == null || idUser.isEmpty() ? null : service.findExistingConfigId(idUser, conf);
+        if (idFind == null) return new ZoneChanges(List.of(), List.of(), List.of());
 
-        final String idFind = service.findExistingConfigId(idUser, conf);
-        if (idFind == null) return;
-
-        final Map<String, DnsEntry> previous = new HashMap<>();
+        final Map<String, DnsEntry> previous = new LinkedHashMap<>();
         final DnsList old = getAllConfigurationDNS(idUser, idFind);
         if (old != null) old.getDnsList().forEach(entry -> previous.put(entry.getSubDomainName(), entry));
 
+        final List<String> added = new ArrayList<>();
+        final List<String> unfollowed = new ArrayList<>();
         for (DnsEntry fresh : dns.getDnsList()) {
             final DnsEntry before = previous.remove(fresh.getSubDomainName());
-            if (before == null) continue;
+            if (before == null) {
+                leaveUnfollowed(fresh);
+                added.add(fresh.getSubDomainName());
+                continue;
+            }
             fresh.setIdSubDomain(before.getIdSubDomain());
             fresh.setDomainVerified(before.isDomainVerified());
             fresh.setDateCreated(before.getDateCreated());
             if (before.getInternalData() != null) fresh.setInternalData(before.getInternalData());
-            // le choix de l'utilisateur ne vaut que si les deux types existent : sinon, ce qui existe fait foi
-            if (fresh.getIpSupport() == IpSupport.IPV4_AND_IPV6) fresh.setIpSupport(before.getIpSupport());
+            if (fresh.getInternalData().getSyncState() == SyncState.DESYNC) {
+                // elle est de nouveau dans la zone
+                fresh.getInternalData().setSyncState(SyncState.PENDING);
+                fresh.getInternalData().setLastError(null);
+            }
+            if (fresh.getIpSupport() == IpSupport.IPV4_AND_IPV6) {
+                fresh.setIpSupport(before.getIpSupport());
+            } else if (before.getIpSupport() != IpSupport.IPV4_AND_IPV6 && before.getIpSupport() != fresh.getIpSupport() && before.isDomainVerified()) {
+                // l'adresse suivie n'existe plus, et l'autre n'a jamais été confiée à T9
+                leaveUnfollowed(fresh);
+                unfollowed.add(fresh.getSubDomainName());
+            }
         }
 
         for (DnsEntry gone : previous.values()) {
@@ -116,6 +139,14 @@ public class RegisterNormalisedService<T> {
         }
         dnsRepository.savePrimaryDomain(idUser, idFind, dns.getNameDomain());
         dns.getDnsList().forEach(infoDns -> dnsRepository.saveDns(idUser, idFind, infoDns));
+        return new ZoneChanges(added, List.copyOf(previous.keySet()), unfollowed);
+    }
+
+    /** Non suivie, et affichée comme telle sans attendre que le moteur passe. */
+    private static void leaveUnfollowed(DnsEntry entry) {
+        entry.setDomainVerified(false);
+        entry.getInternalData().setSyncState(SyncState.SKIPPED);
+        entry.getInternalData().setLastError(null);
     }
 
     /**

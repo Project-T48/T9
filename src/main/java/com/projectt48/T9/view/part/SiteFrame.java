@@ -57,13 +57,9 @@ public final class SiteFrame {
         final String idUser = AccountContext.getIdUser(session);
 
         final Div end = new Div();
-        end.getStyle().set("display", "flex").set("align-items", "center").set("gap", "var(--space-3)")
-                // sur un écran étroit, le menu des comptes se déplie dans le flux : sans hauteur fixe, il agrandirait l'en-tête
-                .set("height", "48px");
+        end.getStyle().set("display", "flex").set("align-items", "center").set("gap", "var(--space-3)");
         if (idUser != null) end.add(themeButton(idUser));
-        final Component accounts = VaadinMenu.create();
-        accounts.getElement().getStyle().set("align-self", "flex-start");
-        end.add(accounts);
+        end.add(VaadinMenu.create());
 
         final SiteHeader header = new SiteHeader("T9", items(session, idUser))
                 .setEndComponent(end)

@@ -49,8 +49,6 @@ public class DependenciesView extends Composite<VerticalLayout> implements Befor
 
         final Rules rules = new Rules();
         final CardContainer cards = new CardContainer();
-        // le contour lumineux des cartes dépasse de 2 px : sans marge, la page défile de côté
-        cards.getElement().getStyle().set("box-sizing", "border-box").set("padding-inline", "var(--space-3)");
         cards.createCard95(rules.createTitle(t("dependenciesTitle")),
                 new Paragraph(t("dependenciesIntro").formatted(T9Version.version(), Runtime.version())));
         for (Dependencies.Loaded loaded : Dependencies.loaded()) cards.createCard45(card(loaded));

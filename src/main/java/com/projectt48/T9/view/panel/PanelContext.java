@@ -81,13 +81,10 @@ public record PanelContext(ConfigStore store,
      * textes sont dans la langue de la session : ceux de vaadinUi sont en anglais.
      */
     public <T> GridTable<T> table() {
-        final GridTable<T> table = new GridTable<T>()
+        return new GridTable<T>()
                 .setLabel(GridTable.LABEL_PAGE, translate("UiTablePage"))
                 .setLabel(GridTable.LABEL_SEARCH, translate("UiTableSearch"))
-                .setTableHeight("auto");
-        table.getElement().getStyle().set("--table-min-height", "0");
-        table.getGrid().setAllRowsVisible(true);
-        return table;
+                .setAutoHeight(true);
     }
 
     public String currentActor() {

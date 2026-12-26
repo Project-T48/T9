@@ -110,6 +110,9 @@ public class DbParam {
 
     /**
      * Remplace tout le contenu de la base par une sauvegarde. L'appelant sauvegarde l'état courant avant.
+     *
+     * <p>Une sauvegarde d'une version antérieure n'a pas les tables ajoutées depuis : elles sont recréées
+     * aussitôt, sans attendre le prochain démarrage.
      */
     public static void restoreFrom(Path file) throws SQLException {
         try (Connection connection = getConnection(); Statement statement = connection.createStatement()) {
@@ -117,6 +120,7 @@ public class DbParam {
             statement.execute("RUNSCRIPT FROM " + literal(file.toAbsolutePath().toString())
                     + " COMPRESSION DEFLATE CIPHER AES PASSWORD " + literal(backupPassword()));
         }
+        new AccountDataBase();
     }
 
     public static Connection getConnection() throws SQLException {

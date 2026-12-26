@@ -6,6 +6,7 @@ import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.Setting;
 import com.projectt48.T9.records.DnsUpdateResult;
 
+import java.util.ArrayList;
 import java.util.function.Consumer;
 
 /**
@@ -40,12 +41,13 @@ public final class InstantUpdate {
             if (entry.getInternalData().getSyncState() != SyncState.SKIPPED) {
                 entry.getInternalData().setSyncState(SyncState.SKIPPED);
                 entry.getInternalData().setLastModified(System.currentTimeMillis());
-                DnsConfigurationService.addConfigurationDNS(idUser, idConf, entry);
+                DnsConfigurationService.saveState(idUser, idConf, entry);
                 onChange.accept(entry);
             }
             return;
         }
 
+        final SyncState before = entry.getInternalData().getSyncState();
         entry.getInternalData().setSyncState(SyncState.PENDING);
         entry.getInternalData().setLastModified(System.currentTimeMillis());
         onChange.accept(entry);
@@ -66,8 +68,22 @@ public final class InstantUpdate {
             entry.getInternalData().setSyncState(result.outcome() == DnsUpdateResult.Outcome.DESYNCHRONIZED
                     ? SyncState.DESYNC : SyncState.ERROR);
         }
-        DnsConfigurationService.addConfigurationDNS(idUser, idConf, entry);
+        // les adresses affichées restaient celles du jour de l'ajout, même après une mise à jour réussie
+        if (!result.records().isEmpty()) entry.setRecordTypeList(new ArrayList<>(result.records()));
+        DnsConfigurationService.saveState(idUser, idConf, entry);
+        if (isNews(before, entry.getInternalData().getSyncState(), result.changed())) {
+            HistoryService.entryChanged(idUser, entry, result.detail());
+        }
         onChange.accept(entry);
+    }
+
+    /** Ce que l'historique garde : une adresse posée, une panne qui commence ou qui finit. Pas chaque cycle. */
+    static boolean isNews(SyncState before, SyncState after, boolean changed) {
+        return changed || before != after && (isFailing(before) || isFailing(after));
+    }
+
+    private static boolean isFailing(SyncState state) {
+        return state == SyncState.ERROR || state == SyncState.DESYNC;
     }
 
     /**

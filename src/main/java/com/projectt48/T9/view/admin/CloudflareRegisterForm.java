@@ -29,7 +29,7 @@ public final class CloudflareRegisterForm extends Composite<VerticalLayout> {
     private final CloudflareConf model;
     private Consumer<CloudflareConf> submitListener;
 
-    /** Création d'une configuration pour le registrar {@code idRegister}. */
+    /** Les identifiants d'une zone à lire, avant tout enregistrement, pour le registrar {@code idRegister}. */
     public CloudflareRegisterForm(@NotNull String idRegister) {
         this.model = new CloudflareConf();
         this.model.setIdRegister(idRegister);
@@ -66,7 +66,7 @@ public final class CloudflareRegisterForm extends Composite<VerticalLayout> {
         }
         binder.readBean(model);
 
-        final Button submitButton = new Button(I18n.translate(I18n.Bundle.general, "formButtonVerifyAndCreateConf"), event -> {
+        final Button submitButton = new Button(I18n.translate(I18n.Bundle.general, editing ? "formButtonVerifyAndCreateConf" : "formButtonReadZone"), event -> {
             if (!binder.writeBeanIfValid(model)) return;
             if (editing && !tokenAuthField.isEmpty()) model.setTokenAuth(tokenAuthField.getValue().trim());
             if (submitListener != null) submitListener.accept(model);
@@ -74,7 +74,8 @@ public final class CloudflareRegisterForm extends Composite<VerticalLayout> {
 
         final FormComponent form = new FormComponent();
         form.add(new TextFieldRow(I18n.translate(I18n.Bundle.general, "formZoneId"), I18n.translate(I18n.Bundle.general, "formZoneIdHelp"), zoneIdField),
-                new PasswordFieldRow(I18n.translate(I18n.Bundle.general, "formZoneToken"), I18n.translate(I18n.Bundle.general, "formZoneTokenHelp"), tokenAuthField),
+                new PasswordFieldRow(I18n.translate(I18n.Bundle.general, "formZoneToken"), I18n.translate(I18n.Bundle.general, "formZoneTokenHelp"), tokenAuthField)
+                        .setLabel(PasswordFieldRow.LABEL_REVEAL, I18n.translate(I18n.Bundle.general, "UiShowPassword")),
                 new ButtonRow(buttonBlue, submitButton));
         getContent().add(form);
     }

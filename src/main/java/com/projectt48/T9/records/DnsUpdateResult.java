@@ -1,14 +1,19 @@
 package com.projectt48.T9.records;
 
+import java.util.List;
+
 /**
  * Ce qu'a donné la mise à jour d'une entrée DNS chez son registrar.
  *
  * <p>Remplace le compte rendu en texte libre que personne ne lisait : un « HTTP 403 » renvoyé sous
  * forme de chaîne était traité comme une réussite, et l'entrée s'affichait synchronisée.
  *
- * @param detail ce qui a été fait, ou la raison de l'échec ; jamais {@code null}
+ * @param detail  ce qui a été fait, ou la raison de l'échec ; jamais {@code null}
+ * @param records les enregistrements A et AAAA de l'entrée chez le registrar, après l'opération ; vide s'ils
+ *                sont inconnus
+ * @param changed au moins un enregistrement a changé — possible même en échec : l'IPv4 posée, l'IPv6 refusée
  */
-public record DnsUpdateResult(Outcome outcome, String detail) {
+public record DnsUpdateResult(Outcome outcome, String detail, List<RecordType> records, boolean changed) {
 
     public enum Outcome {
         /** Au moins un enregistrement a été modifié ou créé. */
@@ -27,22 +32,28 @@ public record DnsUpdateResult(Outcome outcome, String detail) {
     public DnsUpdateResult {
         if (outcome == null) outcome = Outcome.FAILED;
         if (detail == null) detail = "";
+        records = records == null ? List.of() : List.copyOf(records);
     }
 
-    public static DnsUpdateResult updated(String detail) {
-        return new DnsUpdateResult(Outcome.UPDATED, detail);
+    public static DnsUpdateResult updated(String detail, List<RecordType> records) {
+        return new DnsUpdateResult(Outcome.UPDATED, detail, records, true);
     }
 
-    public static DnsUpdateResult unchanged() {
-        return new DnsUpdateResult(Outcome.UNCHANGED, "");
+    public static DnsUpdateResult unchanged(List<RecordType> records) {
+        return new DnsUpdateResult(Outcome.UNCHANGED, "", records, false);
     }
 
     public static DnsUpdateResult failed(String detail) {
-        return new DnsUpdateResult(Outcome.FAILED, detail);
+        return new DnsUpdateResult(Outcome.FAILED, detail, List.of(), false);
+    }
+
+    /** Un échec sur une partie des enregistrements. */
+    public static DnsUpdateResult failed(String detail, List<RecordType> records, boolean changed) {
+        return new DnsUpdateResult(Outcome.FAILED, detail, records, changed);
     }
 
     public static DnsUpdateResult desynchronized(String detail) {
-        return new DnsUpdateResult(Outcome.DESYNCHRONIZED, detail);
+        return new DnsUpdateResult(Outcome.DESYNCHRONIZED, detail, List.of(), false);
     }
 
     public boolean succeeded() {

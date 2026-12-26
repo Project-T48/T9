@@ -12,6 +12,7 @@ import com.projectt48.T9.records.Countdown;
 import com.projectt48.T9.records.DnsSummary;
 import com.projectt48.T9.records.ServiceUser;
 import com.projectt48.T9.service.DnsConfigurationService;
+import com.projectt48.T9.service.HistoryService;
 import com.projectt48.T9.service.InternalSettingService;
 import com.projectt48.T9.service.NetworkChangeDetector;
 import com.projectt48.T9.service.ServiceUserService;
@@ -68,8 +69,7 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
         getContent().getStyle()
                 .set("display", "grid")
                 .set("grid-template-columns", "repeat(auto-fit, minmax(min(100%, 21rem), 1fr))")
-                .set("gap", "var(--space-4)")
-                .set("overflow-wrap", "anywhere");
+                .set("gap", "var(--space-4)");
 
         engine = panel("T9PanelOverviewUpdates", "gears")
                 .addContent(new SpecSheet()
@@ -86,7 +86,8 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
                         .add("IPv6", () -> List.of(ipV6))
                         .add(context.translate("T9PanelOverviewCheckedAt"), () -> List.of(checkedAt)))
                 .add(AdminPanelItem.of(context.translate("T9PanelOverviewCheckAgain"),
-                        context.translate("T9PanelOverviewCheckAgainHelp"), this::lookUpAddress));
+                        context.translate("T9PanelOverviewCheckAgainHelp"), this::lookUpAddress))
+                .add(link("T9PanelHistoryAddresses", "T9PanelHistoryAddressesHelp", T9Page.dnsHistory));
         getContent().add(engine, entries, address, waiting(), server());
 
         show(DnsConfigurationService.summary());
@@ -95,13 +96,11 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
 
     private AdminPanel panel(String titleKey, String icon) {
         final AdminPanel panel = new AdminPanel(context.translate(titleKey))
-                .setIcon(FontAwesomeIcon.of(FontAwesomeStyle.SOLID, icon));
+                .setIcon(FontAwesomeIcon.of(FontAwesomeStyle.SOLID, icon))
+                // la réponse d'abord, les liens ensuite
+                .setContentFirst(true);
         // la page défile déjà : pas de liste qui défile dans chaque panneau
         panel.getStyle().set("--admin-panel-items-height", "none").set("--admin-panel-description-height", "none");
-        // la réponse d'abord, les liens ensuite : AdminPanel les place au-dessus de son contenu
-        panel.getElement().getChildren()
-                .filter(part -> part.getClassList().contains("adminPanelItems"))
-                .forEach(items -> items.getStyle().set("order", "1"));
         return panel;
     }
 
@@ -204,12 +203,19 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
         shown.removeAll();
         shown.add(Skeleton.rect("10rem", "1.2em").setLabel(Skeleton.LABEL_LOADING, context.translate("UiLoading")));
         PublicIpLookup.start(ui, context.currentActor(), ipv4, found -> {
-            shown.setText(found == null ? context.translate(missingKey) : found);
+            shown.setText(found == null ? context.translate(missingKey) : withDate(found, ipv4));
             addressFound |= found != null;
             if (--awaitedAnswers > 0) return;
             checkedAt.setText(PanelContext.formatTime(System.currentTimeMillis()));
             if (!addressFound) address.setStatus(context.translate("T9PanelOverviewNoAddress"), Tone.ERROR);
         });
+    }
+
+    /** L'adresse, et depuis quand les fournisseurs donnent la même. */
+    private String withDate(String address, boolean ipv4) {
+        return HistoryService.latestAddress(ipv4)
+                .map(latest -> context.translate("T9PanelOverviewSince").formatted(address, PanelContext.formatTime(latest.since())))
+                .orElse(address);
     }
 
     // ---------------------------------------------------------------- qu'est-ce qui m'attend ?

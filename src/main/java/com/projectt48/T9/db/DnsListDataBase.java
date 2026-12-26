@@ -156,6 +156,33 @@ public class DnsListDataBase {
     }
 
     /**
+     * Écrit ce que le moteur sait d'une entrée — son état et ses enregistrements — et rien d'autre.
+     *
+     * <p>Il écrivait l'entrée entière, telle qu'il l'avait lue avant d'appeler le registrar : une case
+     * décochée entre-temps se recochait, et une entrée retirée revenait.
+     */
+    public void saveState(String idUser, String idDomain, DnsEntry dns) {
+        final String updateSQL = """
+                    UPDATE dnsConfigurations
+                    SET recordTypeList = ?, syncState = ?, lastModified = ?, lastSyncAt = ?, lastError = ?
+                    WHERE idDomain = ? AND idSubDomain = ? AND idUser = ?;
+                """;
+        try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(updateSQL)) {
+            pstmt.setString(1, dns.getRecordTypeList() != null ? gson.toJson(dns.getRecordTypeList()) : null);
+            pstmt.setString(2, dns.getInternalData().getSyncState().name());
+            pstmt.setLong(3, dns.getInternalData().getLastModified());
+            pstmt.setLong(4, dns.getInternalData().getLastSyncAt());
+            pstmt.setString(5, dns.getInternalData().getLastError());
+            pstmt.setString(6, idDomain);
+            pstmt.setString(7, dns.idSubDomain);
+            pstmt.setString(8, idUser);
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            LogAPI.error(CHANNEL, "état de l'entrée " + dns.idSubDomain + " du domaine " + idDomain + " non enregistré", e);
+        }
+    }
+
+    /**
      * Récupère la liste des sous-domaines ET injecte le nom du domaine principal grâce à un LEFT JOIN.
      * Le domaine doit appartenir à l'utilisateur ; un domaine enregistré avant la colonne {@code idUser}
      * et sans entrée pour en hériter reste lisible.

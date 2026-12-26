@@ -25,6 +25,10 @@ public interface UpdateServiceListener {
     default void onItemProcessed(String idDomain, DnsEntry item) {
     }
 
+    /** Un domaine vient d'être traité jusqu'au bout, par le cycle ou à la demande. */
+    default void onDomainFinished(String idDomain) {
+    }
+
     default void onCycleFinished() {
     }
 }

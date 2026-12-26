@@ -31,6 +31,7 @@ public class AccountDataBase {
      * par sa configuration de registrar, effacée ensuite.
      */
     private static final List<String> DELETE_SQL = List.of(
+            "DELETE FROM dnsHistory WHERE idUser = ?1;",
             "DELETE FROM dnsConfigurations WHERE idUser = ?1;",
             """
                     DELETE FROM dnsPrimaryDomains
@@ -70,6 +71,10 @@ public class AccountDataBase {
                            ttl AS "ttl", syncState AS "state", lastError AS "lastError", dateCreated AS "createdAt",
                            lastModified AS "lastModifiedAt", lastSyncAt AS "lastSyncAt"
                     FROM dnsConfigurations WHERE idUser = ?1 ORDER BY idDomain, subDomainName;
+                    """),
+            new Part("history", """
+                    SELECT subDomainName AS "name", syncState AS "state", detail AS "detail", changedAt AS "changedAt"
+                    FROM dnsHistory WHERE idUser = ?1 ORDER BY changedAt DESC, id DESC;
                     """));
 
     private static final Set<String> JSON_COLUMNS = Set.of("configurations", "details", "records", "features");
@@ -83,6 +88,7 @@ public class AccountDataBase {
     /** Chaque table est créée par sa classe, à sa première utilisation : un effacement peut la précéder. */
     public AccountDataBase() {
         new DnsListDataBase();
+        new HistoryDataBase();
         new RegisterDataBase();
         new RegisterNormalisedDataBase();
         new ServiceUserDataBase();
