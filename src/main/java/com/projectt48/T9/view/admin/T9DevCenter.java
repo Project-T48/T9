@@ -21,7 +21,7 @@ import static com.projectt48.T10.enums.RouteAccess.PRIVATE;
  * La console de T9 : état du service, gestion DDNS (moteur, utilisateurs, préférences, registrars,
  * entrées DNS), réseau, base, configuration révisionnée, processus.
  *
- * <p>Les adresses des anciens écrans d'enregistrement et de réglages mènent ici.
+ * <p>Les adresses des anciens écrans d'enregistrement et de réglages mènent aux pages qui les remplacent.
  */
 @Route("t9Dev")
 @RouteAlias("register")
@@ -53,5 +53,14 @@ public class T9DevCenter extends AppPanelBase {
     @Override
     protected List<PanelPage> pages() {
         return T9Page.all();
+    }
+
+    @Override
+    protected int openingTab(String path) {
+        return switch (path) {
+            case "register" -> T9Page.registrars.ordinal();
+            case "setting" -> T9Page.userSettings.ordinal();
+            default -> T9Page.dashboard.ordinal();
+        };
     }
 }

@@ -1,5 +1,7 @@
 package com.projectt48.T9.db;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
 import com.projectt48.T9.enums.IpSupport;
 import com.projectt48.T9.model.DnsEntry;
@@ -101,6 +103,25 @@ class AccountDataBaseTest {
         assertTrue(engine.isUserClockTracking(BOB));
         assertTrue(rows(ALICE).values().stream().allMatch(count -> count == 0));
         engine.stopUserClock(BOB);
+    }
+
+    @Test
+    void theExportShowsEveryTableOfTheAccountAndNoSecret() {
+        final String export = UserLifecycleService.exportUser(ALICE);
+        final JsonObject data = JsonParser.parseString(export).getAsJsonObject().getAsJsonObject("data");
+
+        assertEquals(6, data.size(), "une partie par table : " + export);
+        data.asMap().forEach((part, rows) -> assertEquals(1, rows.getAsJsonArray().size(), part));
+        assertEquals("www.alice.test", data.getAsJsonArray("entries").get(0).getAsJsonObject().get("name").getAsString());
+        assertFalse(export.contains("jeton de"), "un jeton est un secret : " + export);
+        assertTrue(export.contains("token"), "ce qui est retenu est nommé : " + export);
+        assertFalse(export.contains(BOB), export);
+    }
+
+    @Test
+    void theExportOfAnUnknownAccountIsEmpty() {
+        new AccountDataBase().readAccount("inconnu").asMap()
+                .forEach((part, rows) -> assertEquals(0, rows.getAsJsonArray().size(), part));
     }
 
     /** T10 n'est pas démarré ici : comme en panne, il ne peut pas dire si le compte existe. */

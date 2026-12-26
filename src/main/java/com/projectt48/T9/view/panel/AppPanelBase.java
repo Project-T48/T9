@@ -66,6 +66,11 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
         return "";
     }
 
+    /** L'onglet montré à l'arrivée, d'après l'adresse demandée ; le premier par défaut. */
+    protected int openingTab(String path) {
+        return 0;
+    }
+
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
         final VaadinSession session = VaadinSession.getCurrent();
@@ -83,6 +88,8 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
         final TabLayout<PanelPage> tabs = new TabLayout<>(TabLayout.Orientation.VERTICAL, false,
                 page -> Tab.lazy(context.translate(page.titleKey()), null, () -> build(page)));
         tabs.add(pages());
+        final int opening = openingTab(event.getLocation().getPath());
+        if (opening != tabs.getActiveIndex()) tabs.setActiveIndex(opening);
         rules.createRuleCenter(tabs);
 
         final Optional<AppConfig> config = Realms.getRealmConfig(realmId());

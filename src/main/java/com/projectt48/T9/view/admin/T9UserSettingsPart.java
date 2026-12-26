@@ -51,9 +51,9 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
 
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
         form.add(new Rules().createTitle(context.translate("T9PanelUserSettings")),
-                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user),
-                body);
-        getContent().add(form);
+                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user));
+        // à côté et non dedans : les réglages sont un formulaire, et HTML n'en admet pas un dans un autre
+        getContent().add(form, body);
 
         final List<String> users = T9UserSelect.users(context);
         user.setItems(users);

@@ -25,6 +25,7 @@ import com.vaadin.flow.component.html.Pre;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.ErrorParameter;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.HasErrorParameter;
 import com.vaadin.flow.router.NotFoundException;
 import com.vaadin.flow.server.VaadinSession;
@@ -113,7 +114,12 @@ public class InfrastructureErrorPanel {
     }
 
     @AnonymousAllowed
-    public static class Error400 extends Composite<VerticalLayout> implements HasErrorParameter<NotFoundException> {
+    public static class Error400 extends Composite<VerticalLayout> implements HasErrorParameter<NotFoundException>, HasDynamicTitle {
+
+        @Override
+        public String getPageTitle() {
+            return "T9 — " + t("errorNotFoundTitle");
+        }
 
         @Override
         public int setErrorParameter(BeforeEnterEvent event, ErrorParameter<NotFoundException> parameter) {
@@ -131,7 +137,12 @@ public class InfrastructureErrorPanel {
     }
 
     @AnonymousAllowed
-    public static class Error500 extends Composite<VerticalLayout> implements HasErrorParameter<Exception> {
+    public static class Error500 extends Composite<VerticalLayout> implements HasErrorParameter<Exception>, HasDynamicTitle {
+
+        @Override
+        public String getPageTitle() {
+            return "T9 — " + t("errorInternalTitle");
+        }
 
         @Override
         public int setErrorParameter(BeforeEnterEvent event, ErrorParameter<Exception> parameter) {

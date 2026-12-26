@@ -1,6 +1,6 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. D1 à D5 sont corrigés en 1.2.4, le 26 décembre 2026 ; le reste n'est pas commencé. Base : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Le lot 0 est fait, le 26 décembre 2026 : 1.2.4, puis 1.2.5. Les autres lots ne sont pas commencés. Base : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
 vaadinUi 3.3.3 est la dernière version et le pom l'utilise déjà : il n'y a aucune montée de version à faire. Le travail consiste à employer ce qu'elle apporte.
 
@@ -15,7 +15,7 @@ vaadinUi 3.3.3 est la dernière version et le pom l'utilise déjà : il n'y a au
 
 ### Ce qui était faux en 1.2.3
 
-D1 à D5 sont corrigés en 1.2.4 ; D6 à D9 restent à faire.
+D1 à D5 sont corrigés en 1.2.4 ; D6, D8 et D9 en 1.2.5. D7 est dans le lot 1.
 
 | # | Défaut | Où | |
 |---|---|---|---|
@@ -24,10 +24,10 @@ D1 à D5 sont corrigés en 1.2.4 ; D6 à D9 restent à faire.
 | D3 | Le détecteur de réseau ne démarre que depuis la console : il est arrêté après chaque redémarrage de T9. | `StartupListener` | lu, corrigé |
 | D4 | « Port en service » affiche le port configuré, pas celui qui écoute : 5080 affiché alors que T9 tournait sur 5095. | `T9DashboardPart`, `T9ServerPart` | vu, corrigé |
 | D5 | La version affichée est écrite en dur : 1.0.0. | `HomeView` | vu, corrigé |
-| D6 | `/register` et `/setting` ouvrent le tableau de bord, pas les pages qu'ils remplacent. | `T9DevCenter.java:27-28` | vu |
+| D6 | `/register` et `/setting` ouvrent le tableau de bord, pas les pages qu'ils remplacent. | `T9DevCenter` | vu, corrigé |
 | D7 | La colonne des onglets, une fois repliée, est vide : elle n'affiche que des icônes et aucun onglet n'en a. | `AppPanelBase.java:84` | vu |
-| D8 | L'accueil et la page 404 n'ont pas de titre d'onglet de navigateur. | `HomeView`, `InfrastructureErrorPanel` | vu |
-| D9 | Un formulaire est imbriqué dans un autre sur « Préférences DDNS », ce que HTML interdit. | `T9UserSettingsPart.java:52-69` | vu |
+| D8 | L'accueil et la page 404 n'ont pas de titre d'onglet de navigateur. | `HomeView`, `InfrastructureErrorPanel` | vu, corrigé |
+| D9 | Un formulaire est imbriqué dans un autre sur « Préférences DDNS », ce que HTML interdit. | `T9UserSettingsPart` | vu, corrigé |
 
 ### Ce qui a vieilli
 
@@ -66,7 +66,7 @@ D1 à D5 sont corrigés en 1.2.4 ; D6 à D9 restent à faire.
 
 | # | Fonction | Ce qui existe déjà | Priorité | Taille |
 |---|---|---|---|---|
-| F1 | Joindre les données T9 à l'export d'un compte. L'effacement est fait en 1.2.4 | T10 : `Events.onDataExportRequested` | haute | petite |
+| F1 | Joindre les données T9 à l'export d'un compte | fait en 1.2.5 : T9 propose son propre fichier JSON au moment où T10 remet le sien, sans les jetons de registrar | — | — |
 | F2 | Démarrer le détecteur avec T9 | fait en 1.2.4, avec un réglage sur la page « Réseau » | — | — |
 | F3 | Recharger une zone. L'état `DESYNC` le demande dans son message, mais le seul chemin est « Changer le jeton » en laissant le champ vide | `CloudflareConfigService.update` | haute | petite |
 | F4 | Mettre à jour un seul domaine. Le bouton de la page « Entrées DNS » relance tous les comptes | `updateConfigurationNow`, réservé aujourd'hui à la première mise à jour | haute | petite |
@@ -81,7 +81,7 @@ D1 à D5 sont corrigés en 1.2.4 ; D6 à D9 restent à faire.
 | F13 | Créer une entrée DNS, régler son TTL et son mode proxy | affichés, non modifiables | basse | moyenne |
 | F14 | Autres registrars (OVH, Route 53…) | `RegisterNormalised` est prévu pour | hors de ce plan | grande |
 
-À retirer : trois canaux proposés dans « Journaux » (`webSocketSend`, `fonctionPoolConnection`, `sqlSelect`) ne reçoivent jamais rien.
+Trois canaux proposés dans « Journaux » (`webSocketSend`, `fonctionPoolConnection`, `sqlSelect`) ne recevaient jamais rien : ils sont retirés en 1.2.5.
 
 ## Dessin
 
@@ -128,19 +128,19 @@ Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
 
 | Lot | Version | Contenu | Fini quand |
 |---|---|---|---|
-| 0. Corrections | 1.2.4, puis 1.2.5 | fait : D1 à D5, F2, effacement d'un compte. Reste : D6, D8, D9, export (F1) ; canaux morts retirés ; `prod.bundle` régénéré | un test couvre F1 ; les pages s'ouvrent sans défaut connu |
+| 0. Corrections | 1.2.4, puis 1.2.5 | D1 à D6, D8, D9, F1, F2, effacement d'un compte, canaux morts, `prod.bundle` | fait |
 | 1. Cadre et textes | 1.3.0 | en-tête et pied, densité compacte, icônes (D7), textes et traductions, noms des utilisateurs | aucun mot de code ni texte de l'autre langue à l'écran |
 | 2. Console | 1.4.0 | huit entrées avec adresse, vue d'ensemble, `SpecSheet`, tableaux à la bonne hauteur, recherche, suivi en direct | chaque page se recharge sur elle-même ; vérifiée à 375, 1024 et 1440 px, en clair et en sombre |
 | 3. Fonctions DDNS | 1.5.0 | F3, F4, F5 (compteur), F6, F11, ajout d'un domaine par étapes | une entrée `DESYNC` se répare depuis sa ligne |
 | 4. Exploitation | 1.6.0 | F8, F9, F10, F12, alerte sortante (F5) | une sauvegarde se télécharge et les anciennes s'effacent seules |
 | 5. Espace du titulaire | 1.7.0 | F7, puis F13 | selon la décision 1 |
 
-Le reste du lot 0 passe en premier : il est petit et ferme les défauts connus.
+Le lot 1 est le suivant.
 
 ## Points d'attention
 
 - **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses, icônes, densité) est à reporter là-bas ; le reste va dans `view/admin`.
-- **`prod.bundle` date de Vaadin 25.2.7.** Il ne correspond plus à la 25.4.1 : chaque construction de production recompile l'interface.
+- **`prod.bundle` suit la version de Vaadin.** Régénéré en 1.2.5 pour la 25.4.1. Après une montée de version, il faut le régénérer, sinon chaque construction de production recompile l'interface.
 - **vaadinUi peut rester en 3.3.3** pour tous les lots. Deux ajouts l'amélioreraient, sans être nécessaires : un écouteur de sélection sur `TabLayout` et une hauteur automatique sur `GridTable`.
 - **Tester sans risque** : `ProgramData` et `T9_DATA_DIR` vers un dossier jetable, port en argument, entrées DNS décochées. Rien ne part alors vers Cloudflare.
 

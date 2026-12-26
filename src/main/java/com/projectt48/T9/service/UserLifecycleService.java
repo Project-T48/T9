@@ -1,15 +1,21 @@
 package com.projectt48.T9.service;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.projectt48.T10.api.Admin;
 import com.projectt48.T10.records.UserSearchResult;
 import com.projectt48.T9.context.AccountBootstrap;
 import com.projectt48.T9.db.AccountDataBase;
 import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
 import com.projectt48.T9.enums.LogChannel;
+import com.projectt48.T9.functions.T9Version;
 import com.projectt48.T9.model.Setting;
 import com.projectt48.T9.records.ServiceUser;
 import com.projectt48.logFacility.LogAPI;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,6 +26,7 @@ public class UserLifecycleService {
 
     private static final UpdateService engine = UpdateService.getInstanceUpdateService();
     private static final String CHANNEL = LogChannel.globalLog.getValue();
+    private static final Gson READABLE = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /**
      * Appelé à chaque connexion d'un utilisateur au realm T9.
@@ -90,6 +97,21 @@ public class UserLifecycleService {
         engine.stopUserClock(idUser);
         engine.setActiveDomains(idUser, true, List.of());
         LogAPI.info(CHANNEL, "compte " + idUser + " effacé de T9 : " + deleted + " lignes");
+    }
+
+    /**
+     * Tout ce que T9 garde d'un compte, en JSON, pour son titulaire.
+     *
+     * @throws RuntimeException si une donnée est illisible — jamais un export incomplet à la place
+     */
+    public static String exportUser(String idUser) {
+        final JsonObject export = new JsonObject();
+        export.addProperty("application", AccountBootstrap.realmId());
+        export.addProperty("version", T9Version.version());
+        export.addProperty("exportedAt", Instant.now().truncatedTo(ChronoUnit.SECONDS).toString());
+        export.addProperty("idUser", idUser);
+        export.add("data", new AccountDataBase().readAccount(idUser));
+        return READABLE.toJson(export);
     }
 
     /**

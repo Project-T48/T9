@@ -4,13 +4,11 @@ package com.projectt48.T9.enums;
  * Les canaux de journal de T9.
  *
  * <p>Sa méthode {@code valueOf(int)} cherchait un entier dans une table indexée par des chaînes et
- * rendait toujours {@code null} ; personne ne l'appelait, elle est retirée.
+ * rendait toujours {@code null} ; personne ne l'appelait, elle est retirée. Trois canaux où rien n'était
+ * jamais écrit le sont aussi : la page « Journaux » les proposait, toujours vides.
  */
 public enum LogChannel {
-    globalLog("T9-global"),
-    webSocketSend("webSocketSend"),
-    fonctionPoolConnection("fonctionPoolConnection"),
-    fonctionSqlSelect("sqlSelect");
+    globalLog("T9-global");
 
     private final String value;
 

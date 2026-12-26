@@ -18,6 +18,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
 import com.vaadin.flow.server.VaadinSession;
@@ -28,7 +29,7 @@ import static com.projectt48.T9.enums.InternalString.release;
 @Route("")
 @RouteAlias("home")
 @AccountRealm(access = RouteAccess.PUBLIC, valueRealm = T9.class)
-public class HomeView extends Composite<VerticalLayout> implements BeforeEnterObserver {
+public class HomeView extends Composite<VerticalLayout> implements BeforeEnterObserver, HasDynamicTitle {
 
     public static final String NUMBER_VERSION = "1";
 
@@ -46,6 +47,11 @@ public class HomeView extends Composite<VerticalLayout> implements BeforeEnterOb
                 PlayCircleAnimation.getAnimationStyleByTheme(isDarkTheme(VaadinSessionBridge.toHttpSession(VaadinSession.getCurrent()))),
                 this::content
         );
+    }
+
+    @Override
+    public String getPageTitle() {
+        return I18n.translate(I18n.Bundle.general, "homePageTitle");
     }
 
     /**

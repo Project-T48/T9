@@ -8,6 +8,7 @@ import com.projectt48.T10.api.RealmRegister;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.service.UserLifecycleService;
+import com.projectt48.T9.view.part.AccountExportPopup;
 import com.projectt48.logFacility.LogAPI;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -47,6 +48,10 @@ public final class AccountBootstrap {
             // l'effacement, qui reste alors à refaire à la connexion suivante
             Events.onAccountErasureRequested((erasedRealm, idUser) -> {
                 if (accountHooksActive && realmId().equals(erasedRealm)) UserLifecycleService.eraseUser(idUser);
+            });
+            // T10 produit son export et laisse à l'application le soin de remettre le sien
+            Events.onDataExportRequested((exportedRealm, idUser) -> {
+                if (accountHooksActive && realmId().equals(exportedRealm)) AccountExportPopup.offer(idUser);
             });
         }
 
