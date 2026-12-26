@@ -49,10 +49,11 @@ public final class T9ServiceUsersPart extends Composite<VerticalLayout> {
         this.grid = context.table();
         getContent().setPadding(false);
 
-        grid.addComponentColumn(context.translate("T9PanelColUser"), row -> T9Names.userLabel(row.idUser()));
+        T9Names.userColumn(context, grid, ServiceUser::idUser);
         grid.addComponentColumn(context.translate("CsColStatus"), this::status);
         grid.addDynamicColumn(context.translate("T9PanelColExpire"), row -> row.expiresAt() == 0 ? "—" : PanelContext.formatTime(row.expiresAt()));
         grid.addComponentColumn(context.translate("CsColActions"), this::actions);
+        grid.setSearchable(true);
         grid.setEmptyState(EmptyState.builder(context.translate("T9PanelUsersEmpty")).compact(true).build());
 
         final FormComponent form = new FormComponent();

@@ -8,12 +8,14 @@ import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.model.ExtraFeature;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.DnsList;
+import com.projectt48.T9.records.DnsSummary;
 import com.projectt48.T9.records.RecordType;
 import com.projectt48.logFacility.LogAPI;
 
 import java.lang.reflect.Type;
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.List;
 
 import static com.projectt48.T9.db.DbParam.getConnection;
 
@@ -226,6 +228,44 @@ public class DnsListDataBase {
 
         dnsListContainer.setDnsList(list);
         return dnsListContainer;
+    }
+
+    /**
+     * L'état de toutes les entrées, tous utilisateurs confondus.
+     *
+     * @throws IllegalStateException si la base ne répond pas : « aucune erreur » serait alors un mensonge
+     */
+    public DnsSummary summary() {
+        final String countSQL = """
+                    SELECT COUNT(CASE WHEN domainVerified THEN 1 END) AS followed,
+                           COUNT(CASE WHEN NOT domainVerified THEN 1 END) AS ignored,
+                           COALESCE(MAX(lastSyncAt), 0) AS lastSuccess
+                    FROM dnsConfigurations;
+                """;
+        final String failingSQL = """
+                    SELECT idUser, subDomainName, syncState, lastError FROM dnsConfigurations
+                    WHERE domainVerified AND syncState IN (?, ?)
+                    ORDER BY lastModified DESC;
+                """;
+        try (Connection conn = getConnection();
+             PreparedStatement counts = conn.prepareStatement(countSQL);
+             PreparedStatement failures = conn.prepareStatement(failingSQL)) {
+            failures.setString(1, SyncState.ERROR.name());
+            failures.setString(2, SyncState.DESYNC.name());
+            final List<DnsSummary.Failing> failing = new ArrayList<>();
+            try (ResultSet rs = failures.executeQuery()) {
+                while (rs.next()) {
+                    failing.add(new DnsSummary.Failing(rs.getString("idUser"), rs.getString("subDomainName"),
+                            SyncState.valueOf(rs.getString("syncState")), rs.getString("lastError")));
+                }
+            }
+            try (ResultSet rs = counts.executeQuery()) {
+                rs.next();
+                return new DnsSummary(rs.getInt("followed"), rs.getInt("ignored"), rs.getLong("lastSuccess"), failing);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("état des entrées DNS illisible : " + e.getMessage(), e);
+        }
     }
 
     /**

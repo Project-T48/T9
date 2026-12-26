@@ -87,11 +87,18 @@ class TextsTest {
         final String code = code();
         final Set<String> keys = found(code, "(?:translate|translateOr|\\bt|line|showResult|go)\\((?:I18n\\.Bundle\\.general, )?\"([A-Za-z0-9_]+)\"[,)]");
         keys.addAll(found(code, "\\blink\\((?:\"\\w+\"|\\w+\\.ROUTE), \"(\\w+)\""));
-        keys.addAll(found(code, "\\? \"((?:Cs|T9Panel|theme|otherSnackbar)[A-Za-z0-9_]+)\""));
-        keys.addAll(found(code, ": \"((?:Cs|T9Panel|theme|otherSnackbar)[A-Za-z0-9_]+)\""));
-        keys.addAll(found(code, "^ {4}\\w+\\(\"((?:Cs|T9Panel)\\w+)\", \"[a-z-]+\", "));
+        keys.addAll(found(code, "[?:] \"((?:theme|otherSnackbar)\\w+)\""));
+        keys.addAll(found(code, "\"((?:Cs[A-Z]|T9Panel|settingNoIP)\\w+)\""));
         assertTrue(keys.size() > 150, "le relevé des clés ne trouve presque rien : " + keys.size());
         assertPresent(keys);
+    }
+
+    @Test
+    void noTextOfTheConsoleIsLeftUnused() throws IOException {
+        final Set<String> used = found(code(), "\"((?:Cs[A-Z]|T9Panel)\\w+)\"");
+        assertEquals(Set.of(), french.stringPropertyNames().stream()
+                .filter(key -> key.matches("(?:Cs[A-Z]|T9Panel)\\w+") && !used.contains(key))
+                .collect(Collectors.toCollection(TreeSet::new)));
     }
 
     @Test

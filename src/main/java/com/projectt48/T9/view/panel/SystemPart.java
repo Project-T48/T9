@@ -3,6 +3,7 @@
  */
 package com.projectt48.T9.view.panel;
 
+import com.projectt48.vaadinUi.components.datadisplay.SpecSheet;
 import com.projectt48.vaadinUi.components.feedback.Callout;
 import com.projectt48.vaadinUi.components.feedback.Tone;
 import com.projectt48.vaadinUi.components.form.ButtonClass;
@@ -36,17 +37,21 @@ public final class SystemPart extends Composite<VerticalLayout> {
 
         final MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
         form.add(rules.createTitle(context.translate("CsSystemTitle")));
-        line("CsSystemJava", System.getProperty("java.version") + " — " + System.getProperty("java.vendor"));
-        line("CsSystemOs", System.getProperty("os.name") + " " + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")");
-        line("CsSystemPid", ProcessHandle.current().pid());
-        line("CsSystemUptime", uptime(Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime())));
-        line("CsSystemHeap", heap.getUsed() / MB + " / " + (heap.getMax() < 0 ? "—" : heap.getMax() / MB) + " " + context.translate("CsSystemMegabytes"));
-        line("CsSystemThreads", ManagementFactory.getThreadMXBean().getThreadCount());
-        line("CsSystemProcessors", Runtime.getRuntime().availableProcessors());
-        line("CsSystemConfigRoot", context.store().root());
-        if (context.store().audit() != null) line("CsSystemAuditRoot", context.store().audit().directory());
-        line("CsSystemSnapshotRoot", context.snapshots().directory());
-        line("CsSystemSupervised", context.translate(context.restart().isSupervised() ? "CsYes" : "CsNo"));
+        final SpecSheet facts = new SpecSheet()
+                .add(context.translate("CsSystemJava"), System.getProperty("java.version") + " — " + System.getProperty("java.vendor"))
+                .add(context.translate("CsSystemOs"), System.getProperty("os.name") + " " + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")")
+                .add(context.translate("CsSystemPid"), String.valueOf(ProcessHandle.current().pid()))
+                .add(context.translate("CsSystemUptime"), uptime(Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime())))
+                .add(context.translate("CsSystemHeap"), heap.getUsed() / MB + " / " + (heap.getMax() < 0 ? "—" : heap.getMax() / MB) + " " + context.translate("CsSystemMegabytes"))
+                .add(context.translate("CsSystemThreads"), String.valueOf(ManagementFactory.getThreadMXBean().getThreadCount()))
+                .add(context.translate("CsSystemProcessors"), String.valueOf(Runtime.getRuntime().availableProcessors()))
+                .add(context.translate("CsSystemSupervised"), context.translate(context.restart().isSupervised() ? "CsYes" : "CsNo"))
+                .add(context.translate("CsSystemConfigRoot"), context.store().root().toString())
+                .add(context.translate("CsSystemSnapshotRoot"), context.snapshots().directory().toString());
+        if (context.store().audit() != null) facts.add(context.translate("CsSystemAuditRoot"), context.store().audit().directory().toString());
+        // un chemin n'a pas d'espace où passer à la ligne
+        facts.getStyle().set("overflow-wrap", "anywhere");
+        form.add(facts);
 
         form.add(rules.createRuleGuideLine());
         // Les gestes sur le processus, côte à côte ; sans supervision, le redémarrage ne se fait pas d'ici.
@@ -68,10 +73,6 @@ public final class SystemPart extends Composite<VerticalLayout> {
             form.add(Callout.builder(Tone.INFO, context.translate("CsBannerNotSupervised")).build());
         }
         getContent().add(form);
-    }
-
-    private void line(String key, Object value) {
-        form.add(rules.createRuleLabelLeft(context.translate(key)), rules.createBoldSpan(String.valueOf(value)));
     }
 
     private String uptime(Duration duration) {

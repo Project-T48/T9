@@ -26,17 +26,14 @@ public final class ConfigBanner extends Composite<Div> {
     public ConfigBanner(PanelContext context) {
         final Div banners = getContent();
         final ConfigStore store = context.store();
-        boolean alert = false;
 
         final BootReport report = store.lastBootReport();
         if (report != null) {
             for (String failed : report.failed()) {
                 banners.add(callout(Tone.ERROR, context.translate("CsBannerBootFailed") + " " + failed));
-                alert = true;
             }
             for (String error : report.errors()) {
                 banners.add(callout(Tone.ERROR, context.translate("CsBannerBootFailed") + " " + error));
-                alert = true;
             }
         }
 
@@ -44,7 +41,6 @@ public final class ConfigBanner extends Composite<Div> {
         for (SectionState state : states) {
             if (!state.readable() || !state.intact()) {
                 banners.add(callout(Tone.ERROR, context.translate("CsBannerUnhealthy") + " " + context.name(state.id())));
-                alert = true;
             }
         }
 
@@ -63,10 +59,6 @@ public final class ConfigBanner extends Composite<Div> {
 
         if (pending > 0 && !restartRequested && !context.restart().isSupervised()) {
             banners.add(callout(Tone.INFO, context.translate("CsBannerNotSupervised")));
-        }
-
-        if (!alert && pending == 0) {
-            banners.add(callout(Tone.SUCCESS, context.translate("CsBannerAllClear")));
         }
     }
 

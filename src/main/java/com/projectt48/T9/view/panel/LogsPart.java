@@ -45,6 +45,7 @@ public final class LogsPart extends Composite<VerticalLayout> {
     public LogsPart(PanelContext context) {
         this.context = context;
         this.grid = context.table();
+        grid.setPageSize(25);
         getContent().setPadding(false);
 
         channel.setItems(context.logChannels());

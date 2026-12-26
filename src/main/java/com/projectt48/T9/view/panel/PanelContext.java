@@ -76,11 +76,18 @@ public record PanelContext(ConfigStore store,
         return names.apply(id);
     }
 
-    /** Un tableau dont les textes sont dans la langue de la session : ceux de vaadinUi sont en anglais. */
+    /**
+     * Un tableau haut comme les lignes de sa page — 420 px par défaut, même pour une ligne — et dont les
+     * textes sont dans la langue de la session : ceux de vaadinUi sont en anglais.
+     */
     public <T> GridTable<T> table() {
-        return new GridTable<T>()
+        final GridTable<T> table = new GridTable<T>()
                 .setLabel(GridTable.LABEL_PAGE, translate("UiTablePage"))
-                .setLabel(GridTable.LABEL_SEARCH, translate("UiTableSearch"));
+                .setLabel(GridTable.LABEL_SEARCH, translate("UiTableSearch"))
+                .setTableHeight("auto");
+        table.getElement().getStyle().set("--table-min-height", "0");
+        table.getGrid().setAllRowsVisible(true);
+        return table;
     }
 
     public String currentActor() {
@@ -137,5 +144,11 @@ public record PanelContext(ConfigStore store,
 
     public static String formatTime(long epochMillis) {
         return DATE_TIME.format(Instant.ofEpochMilli(epochMillis));
+    }
+
+    /** {@code hh:mm:ss}, les heures sans limite. */
+    public static String formatDuration(long seconds) {
+        final Duration duration = Duration.ofSeconds(Math.max(0, seconds));
+        return String.format("%02d:%02d:%02d", duration.toHours(), duration.toMinutesPart(), duration.toSecondsPart());
     }
 }

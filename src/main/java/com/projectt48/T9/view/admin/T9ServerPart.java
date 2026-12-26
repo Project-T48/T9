@@ -6,6 +6,7 @@ import com.projectt48.T9.service.InternalSettingService;
 import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
+import com.projectt48.vaadinUi.components.datadisplay.SpecSheet;
 import com.projectt48.vaadinUi.components.feedback.Callout;
 import com.projectt48.vaadinUi.components.feedback.Tone;
 import com.projectt48.vaadinUi.components.form.ButtonClass;
@@ -54,12 +55,13 @@ public final class T9ServerPart extends Composite<VerticalLayout> {
         createService.setValue(shown.createService());
         runAtStartup.setValue(shown.runServiceInStartupApp());
 
+        final SpecSheet facts = new SpecSheet().add(context.translate("T9PanelActivePort"), InternalSettingService.listeningPortText());
+        pending.ifPresent(value -> facts.add(context.translate("T9PanelNextPort"), String.valueOf(value.portServer())));
+
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
         form.add(rules.createTitle(context.translate("T9PanelServer")),
-                rules.createRuleLabelLeft(context.line("T9PanelActivePort", InternalSettingService.listeningPortText())));
-        pending.ifPresent(value -> form.add(rules.createRuleLabelGuidelineGrey(
-                context.translate("T9PanelNextStart") + " " + context.translate("T9PanelPort") + " " + value.portServer())));
+                facts);
 
         final Button save = new Button(context.translate("T9PanelSave"), event -> save());
         form.add(new IntegerFieldRow(context.translate("T9PanelPort"), context.translate("T9PanelPortHelp"), port).setLabelPosition(LabelPosition.ASIDE),

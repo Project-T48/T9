@@ -5,7 +5,6 @@ import com.projectt48.T9.enums.ProviderIpV4;
 import com.projectt48.T9.enums.ProviderIpV6;
 import com.projectt48.T9.enums.UpdateFrequency;
 import com.projectt48.T9.model.Setting;
-import com.projectt48.T9.service.ServiceUtil;
 import com.projectt48.T9.service.SettingService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelDialogs;
@@ -25,7 +24,6 @@ import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.function.SerializableBiConsumer;
 
-import com.vaadin.flow.component.UIDetachedException;
 
 import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
 
@@ -68,7 +66,9 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         // --- adresse IP publique
         final TextField ipV4 = readOnly(context.translate("settingSearchIPv4"));
         final TextField ipV6 = readOnly(context.translate("settingSearchIPv6"));
-        fetchPublicIp(idUser, ipV4, ipV6);
+        final UI ui = UI.getCurrent();
+        PublicIpLookup.start(ui, idUser, true, found -> ipV4.setValue(found != null ? found : context.translate("settingNoIPv4")));
+        PublicIpLookup.start(ui, idUser, false, found -> ipV6.setValue(found != null ? found : context.translate("settingNoIPv6")));
 
         final Select<ProviderIpV4> providerV4 = select(ProviderIpV4.values(), context::label);
         bind(idUser, "ipV4", providerV4, setting.getIpV4(), Setting::setIpV4);
@@ -139,25 +139,5 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
         field.setReadOnly(true);
         field.setValue(placeholder);
         return field;
-    }
-
-    /** Les fournisseurs peuvent mettre plusieurs secondes à répondre : la page n'attend pas. */
-    private void fetchPublicIp(String idUser, TextField ipV4, TextField ipV6) {
-        final UI ui = UI.getCurrent();
-        if (ui == null) return;
-        // un fil virtuel par recherche : un exécuteur créé à chaque affichage n'était jamais fermé
-        Thread.ofVirtual().name("public-ip-lookup").start(() -> {
-            final ServiceUtil lookup = new ServiceUtil();
-            final String v4 = lookup.fetchPublicIp(idUser, true);
-            final String v6 = lookup.fetchPublicIp(idUser, false);
-            try {
-                ui.access(() -> {
-                    ipV4.setValue(v4 != null ? v4 : context.translate("settingNoIPv4"));
-                    ipV6.setValue(v6 != null ? v6 : context.translate("settingNoIPv6"));
-                });
-            } catch (UIDetachedException closed) {
-                // la page a été quittée avant la réponse des fournisseurs : rien à afficher
-            }
-        });
     }
 }

@@ -6,6 +6,7 @@ import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.view.panel.AuditLogPart;
 import com.projectt48.T9.view.panel.LogsPart;
 import com.projectt48.T9.view.panel.PanelContext;
+import com.projectt48.T9.view.panel.PanelEntry;
 import com.projectt48.T9.view.panel.PanelPage;
 import com.projectt48.T9.view.panel.PendingChangesPart;
 import com.projectt48.T9.view.panel.RevisionHistoryPart;
@@ -20,41 +21,81 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Les pages de la console de T9. T9 est un service réservé au développement : administration,
- * développement et gestion DDNS — anciens écrans d'enregistrement et de réglages compris — forment un
- * seul centre, ouvert au rôle {@code DEV}.
+ * Les pages de la console de T9, rangées en entrées de menu. T9 est un service réservé au
+ * développement : administration, développement et gestion DDNS — anciens écrans d'enregistrement et de
+ * réglages compris — forment un seul centre, ouvert au rôle {@code DEV}.
+ *
+ * <p>La première page d'une entrée a l'adresse de l'entrée. Une adresse publiée ne change plus : elle est
+ * dans des favoris.
  */
 public enum T9Page {
-    dashboard("T9PanelDashboard", "gauge-high", T9DashboardPart::new),
-    engine("T9PanelEngineTitle", "gears", T9EnginePart::new),
-    serviceUsers("T9PanelUsers", "users", T9ServiceUsersPart::new),
-    userSettings("T9PanelUserSettings", "sliders", T9UserSettingsPart::new),
-    registrars("T9PanelRegistrars", "globe", T9RegistrarsPart::new),
-    dnsEntries("T9PanelDns", "sitemap", T9DnsEntriesPart::new),
-    network("T9PanelNetwork", "network-wired", T9NetworkPart::new),
-    database("T9PanelDatabase", "database", T9DatabasePart::new),
-    server("T9PanelServer", "server", T9ServerPart::new),
-    pendingChanges("CsPendingTitle", "hourglass-half", PendingChangesPart::new),
-    history("CsHistoryTitle", "clock-rotate-left", RevisionHistoryPart::new),
-    auditLog("CsAuditTitle", "clipboard-list", AuditLogPart::new),
-    snapshot("CsSnapshotTitle", "camera", SnapshotPart::new),
-    system("CsSystemTitle", "microchip", SystemPart::new),
-    logs("CsLogsTitle", "file-lines", LogsPart::new);
+    overview(Entry.overview, "", "T9PanelOverview", "gauge-high", T9OverviewPart::new),
+    registrars(Entry.domains, "", "T9PanelRegistrars", "globe", T9RegistrarsPart::new),
+    dnsEntries(Entry.domains, "entrees-dns", "T9PanelDns", "sitemap", T9DnsEntriesPart::new),
+    serviceUsers(Entry.accounts, "", "T9PanelUsers", "users", T9ServiceUsersPart::new),
+    userSettings(Entry.accounts, "preferences", "T9PanelUserSettings", "sliders", T9UserSettingsPart::new),
+    engine(Entry.engine, "", "T9PanelEngineTitle", "gears", T9EnginePart::new),
+    network(Entry.network, "", "T9PanelNetwork", "network-wired", T9NetworkPart::new),
+    database(Entry.database, "", "T9PanelDatabase", "database", T9DatabasePart::new),
+    server(Entry.configuration, "", "T9PanelServer", "server", T9ServerPart::new),
+    pendingChanges(Entry.configuration, "en-attente", "CsPendingTitle", "hourglass-half", PendingChangesPart::new),
+    history(Entry.configuration, "historique", "CsHistoryTitle", "clock-rotate-left", RevisionHistoryPart::new),
+    snapshot(Entry.configuration, "instantanes", "CsSnapshotTitle", "camera", SnapshotPart::new),
+    system(Entry.monitoring, "", "CsSystemTitle", "microchip", SystemPart::new),
+    auditLog(Entry.monitoring, "audit", "CsAuditTitle", "clipboard-list", AuditLogPart::new),
+    logs(Entry.monitoring, "journaux", "CsLogsTitle", "file-lines", LogsPart::new);
 
+    /** Les entrées du menu, dans l'ordre où elles s'affichent. */
+    private enum Entry {
+        overview("", "T9PanelOverview", "gauge-high"),
+        domains("domaines", "T9PanelDomains", "globe"),
+        accounts("comptes", "T9PanelAccounts", "users"),
+        engine("moteur", "T9PanelEngineTitle", "gears"),
+        network("reseau", "T9PanelNetwork", "network-wired"),
+        database("base-de-donnees", "T9PanelDatabase", "database"),
+        configuration("configuration", "T9PanelConfiguration", "screwdriver-wrench"),
+        monitoring("suivi", "T9PanelMonitoring", "chart-line");
+
+        private final String path;
+        private final String titleKey;
+        private final String icon;
+
+        Entry(String path, String titleKey, String icon) {
+            this.path = path;
+            this.titleKey = titleKey;
+            this.icon = icon;
+        }
+    }
+
+    private final Entry entry;
+    private final String path;
     private final String titleKey;
     private final String icon;
     private final Function<PanelContext, Component> factory;
 
-    T9Page(String titleKey, String icon, Function<PanelContext, Component> factory) {
+    T9Page(Entry entry, String path, String titleKey, String icon, Function<PanelContext, Component> factory) {
+        this.entry = entry;
+        this.path = path;
         this.titleKey = titleKey;
         this.icon = icon;
         this.factory = factory;
     }
 
-    public static List<PanelPage> all() {
-        return Arrays.stream(values())
-                .map(page -> new PanelPage(page.titleKey, FontAwesomeIcon.of(FontAwesomeStyle.SOLID, page.icon), page.factory))
+    static List<PanelEntry> entries() {
+        return Arrays.stream(Entry.values())
+                .map(entry -> new PanelEntry(entry.path, entry.titleKey, icon(entry.icon), Arrays.stream(values())
+                        .filter(page -> page.entry == entry)
+                        .map(page -> new PanelPage(page.path, page.titleKey, icon(page.icon), page.factory))
+                        .toList()))
                 .toList();
+    }
+
+    String address() {
+        return PanelEntry.address(T9DevCenter.ROUTE, entry.path, path);
+    }
+
+    private static FontAwesomeIcon icon(String name) {
+        return FontAwesomeIcon.of(FontAwesomeStyle.SOLID, name);
     }
 
     /** T9 ne se redéploie pas à chaud : ses changements passent par un redémarrage. */

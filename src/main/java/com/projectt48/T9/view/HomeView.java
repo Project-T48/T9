@@ -6,6 +6,7 @@ import com.projectt48.T10.vaadin.api.VaadinSessionBridge;
 import com.projectt48.T9.context.AccountContext;
 import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.realm.T9;
+import com.projectt48.T9.view.admin.T9DevCenter;
 import com.projectt48.T9.view.part.SiteFrame;
 import com.projectt48.vaadinUi.components.cardcontainer.CardContainer;
 import com.projectt48.vaadinUi.components.feedback.StatusBadge;
@@ -82,7 +83,7 @@ public class HomeView extends Composite<VerticalLayout> implements BeforeEnterOb
     private static ButtonRow entrance() {
         final HttpSession session = AccountContext.getRawSession();
         if (AccountContext.getIdUser(session) == null) return go("homeSignIn", "login");
-        return SiteFrame.canOpenConsole(session) ? go("homeOpenConsole", "t9Dev") : go("homeMyAccount", "resumeAccount");
+        return SiteFrame.canOpenConsole(session) ? go("homeOpenConsole", T9DevCenter.ROUTE) : go("homeMyAccount", "resumeAccount");
     }
 
     private static ButtonRow go(String key, String route) {

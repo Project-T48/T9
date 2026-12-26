@@ -44,6 +44,7 @@ public final class AuditLogPart extends Composite<VerticalLayout> {
         }
 
         final GridTable<AuditEntry> grid = context.table();
+        grid.setSearchable(true).setPageSize(25);
         grid.addDynamicColumn(context.translate("CsColDate"), entry -> PanelContext.formatTime(entry.timestamp()));
         grid.addDynamicColumn(context.translate("CsColActor"), entry -> context.name(entry.actor()));
         grid.addDynamicColumn(context.translate("CsColAction"), entry -> context.translateOr("Audit_" + entry.action(), entry.action()));

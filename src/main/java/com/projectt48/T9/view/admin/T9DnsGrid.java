@@ -29,6 +29,7 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -59,6 +60,8 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
 
         final DnsList list = getAllConfigurationDNS(idUser, idConf);
         this.entries = list == null ? new ArrayList<>() : list.getDnsList();
+        // ce qui demande un geste d'abord
+        entries.sort(Comparator.comparing(entry -> !needsAttention(entry.getInternalData().getSyncState())));
 
         final Checkbox all = new Checkbox(!entries.isEmpty() && entries.stream().allMatch(DnsEntry::isDomainVerified));
         all.addValueChangeListener(event -> {
@@ -71,10 +74,15 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         grid.addComponentColumn(context.translate("registerState"), entry -> syncBadge(entry.getInternalData().getSyncState()));
         grid.addDynamicColumn(context.translate("registerLastRefresh"), entry -> time(entry.getInternalData().getLastModified()));
         grid.addComponentColumn(context.translate("CsColActions"), this::removeButton);
+        grid.setSearchable(true);
         grid.setEmptyState(EmptyState.builder(context.translate("T9PanelDnsEmpty")).compact(true).build());
         grid.enableFullWidthRow(this::details);
         grid.setItems(entries);
         getContent().add(grid);
+    }
+
+    private static boolean needsAttention(SyncState state) {
+        return state == SyncState.ERROR || state == SyncState.DESYNC;
     }
 
     private Checkbox verifiedBox(DnsEntry entry, Checkbox all) {
@@ -198,14 +206,10 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
 
     // ---------------------------------------------------------------- suivi du moteur
 
-    /** L'état du moteur est commun à tous les utilisateurs : il ne fige plus la grille, l'échéance de cet utilisateur si. */
-    @Override
-    public void onStatusChanged(SyncState newStatus) {
-    }
-
     /**
      * Progression et gel pour cet utilisateur seulement : l'indicateur commun du moteur figeait toutes
-     * les grilles dès qu'un seul utilisateur approchait de son échéance.
+     * les grilles dès qu'un seul utilisateur approchait de son échéance. Le gel se lève au tick qui suit
+     * le cycle, quand l'échéance de l'utilisateur a été remise à zéro.
      */
     @Override
     public void onCountdownTick(Countdown snapshot) {
@@ -237,11 +241,6 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
                     own.setInternalData(item.getInternalData());
                     grid.update(own);
                 })));
-    }
-
-    /** Le gel se lève au tick suivant, quand l'échéance de l'utilisateur a été remise à zéro. */
-    @Override
-    public void onCycleFinished() {
     }
 
     @Override

@@ -5,6 +5,7 @@ import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.model.Register;
 import com.projectt48.T9.db.DnsListDataBase;
+import com.projectt48.T9.records.DnsSummary;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.ArrayList;
@@ -60,6 +61,11 @@ public class DnsConfigurationService {
 
     public static DnsList getAllConfigurationDNS(@NotNull String idUser, @NotNull String idDomain) {
         return loadDnsConfiguration(idUser, idDomain);
+    }
+
+    /** L'état de toutes les entrées, tous utilisateurs confondus. */
+    public static DnsSummary summary() {
+        return repository.summary();
     }
 
     public static void removeConfigurationDNS(@NotNull String idUser, @NotNull String idDomain, @NotNull String idSubDomain) throws Exception {

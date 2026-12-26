@@ -8,7 +8,8 @@ import com.projectt48.T9.context.AccountBootstrap;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.view.panel.AppPanelBase;
 import com.projectt48.T9.view.panel.PanelContext;
-import com.projectt48.T9.view.panel.PanelPage;
+import com.projectt48.T9.view.panel.PanelEntry;
+import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteAlias;
 import com.vaadin.flow.server.VaadinSession;
@@ -18,17 +19,35 @@ import java.util.List;
 import static com.projectt48.T10.enums.RouteAccess.PRIVATE;
 
 /**
- * La console de T9 : état du service, gestion DDNS (moteur, utilisateurs, préférences, registrars,
- * entrées DNS), réseau, base, configuration révisionnée, processus.
+ * La console de T9 : vue d'ensemble, domaines, comptes, moteur DDNS, réseau, base, configuration
+ * révisionnée, suivi.
  *
  * <p>Les adresses des anciens écrans d'enregistrement et de réglages mènent aux pages qui les remplacent.
  */
-@Route("t9Dev")
-@RouteAlias("register")
-@RouteAlias("setting")
+@Route(T9DevCenter.ROUTE + "/:entry?/:page?")
+@RouteAlias(T9DevCenter.OLD_REGISTER)
+@RouteAlias(T9DevCenter.OLD_SETTING)
 @AccountRealm(access = PRIVATE, valueRealm = T9.class)
 @RequiredPermission(T10Permissions.INSTALLATION_STRUCTURE)
 public class T9DevCenter extends AppPanelBase {
+
+    public static final String ROUTE = "t9Dev";
+    static final String OLD_REGISTER = "register";
+    static final String OLD_SETTING = "setting";
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        switch (event.getLocation().getPath()) {
+            case OLD_REGISTER -> event.forwardTo(T9Page.registrars.address());
+            case OLD_SETTING -> event.forwardTo(T9Page.userSettings.address());
+            default -> super.beforeEnter(event);
+        }
+    }
+
+    @Override
+    protected String address() {
+        return ROUTE;
+    }
 
     @Override
     protected String realmId() {
@@ -51,16 +70,7 @@ public class T9DevCenter extends AppPanelBase {
     }
 
     @Override
-    protected List<PanelPage> pages() {
-        return T9Page.all();
-    }
-
-    @Override
-    protected int openingTab(String path) {
-        return switch (path) {
-            case "register" -> T9Page.registrars.ordinal();
-            case "setting" -> T9Page.userSettings.ordinal();
-            default -> T9Page.dashboard.ordinal();
-        };
+    protected List<PanelEntry> entries() {
+        return T9Page.entries();
     }
 }

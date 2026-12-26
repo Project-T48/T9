@@ -10,6 +10,7 @@ import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.functions.T9Version;
 import com.projectt48.T9.view.DependenciesView;
+import com.projectt48.T9.view.admin.T9DevCenter;
 import com.projectt48.logFacility.LogAPI;
 import com.projectt48.vaadinUi.components.feedback.Skeleton;
 import com.projectt48.vaadinUi.components.maincontent.MainContent;
@@ -94,7 +95,7 @@ public final class SiteFrame {
     private static List<NavMenuItem> items(HttpSession session, String idUser) {
         final List<NavMenuItem> items = new ArrayList<>();
         items.add(link("home", "menuHome"));
-        if (idUser == null || canOpenConsole(session)) items.add(link("t9Dev", "menuConsole"));
+        if (idUser == null || canOpenConsole(session)) items.add(link(T9DevCenter.ROUTE, "menuConsole"));
         return items;
     }
 

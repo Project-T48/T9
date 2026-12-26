@@ -7,11 +7,14 @@ import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.records.ServiceUser;
 import com.projectt48.T9.service.ServiceUserService;
 import com.projectt48.T9.view.panel.PanelContext;
-import com.vaadin.flow.component.html.Span;
+import com.projectt48.vaadinUi.components.gridtable.GridTable;
 import com.vaadin.flow.component.select.Select;
+import com.vaadin.flow.function.SerializableFunction;
 
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -41,11 +44,15 @@ final class T9Names {
         }
     }
 
-    /** Le nom, avec l'identifiant au survol : c'est lui que portent les journaux et la base. */
-    static Span userLabel(String idUser) {
-        final Span label = new Span(user(idUser));
-        label.setTitle(idUser);
-        return label;
+    /**
+     * La colonne des comptes : le nom, que la recherche du tableau trouve, et l'identifiant au survol —
+     * c'est lui que portent les journaux et la base. Un nom n'est demandé qu'une fois à T10 : certains
+     * tableaux se redessinent chaque seconde.
+     */
+    static <T> void userColumn(PanelContext context, GridTable<T> table, SerializableFunction<T, String> idUser) {
+        final Map<String, String> names = new HashMap<>();
+        table.addDynamicColumn(context.translate("T9PanelColUser"), row -> names.computeIfAbsent(idUser.apply(row), T9Names::user));
+        table.getGrid().getColumns().getLast().setTooltipGenerator(idUser::apply);
     }
 
     /**

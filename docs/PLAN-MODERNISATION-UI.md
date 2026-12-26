@@ -1,6 +1,6 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 et 1 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0. Les autres lots ne sont pas commencés. Base : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0, 1 et 2 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, puis 1.4.0. Les autres lots ne sont pas commencés. Base : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
 vaadinUi 3.3.3 est la dernière version et le pom l'utilise déjà : il n'y a aucune montée de version à faire. Le travail consiste à employer ce qu'elle apporte.
 
@@ -31,7 +31,7 @@ D1 à D5 sont corrigés en 1.2.4 ; D6, D8 et D9 en 1.2.5 ; D7 en 1.3.0.
 
 ### Ce qui a vieilli
 
-Constat fait en 1.2.3. Le lot 1 a réglé l'en-tête, les icônes, les identifiants, les mots de code, le mélange des langues, les libellés et l'accueil. Restent pour le lot 2 : les quinze onglets, le tableau de bord, la hauteur des tableaux et le suivi en direct.
+Constat fait en 1.2.3. Le lot 1 a réglé l'en-tête, les icônes, les identifiants, les mots de code, le mélange des langues, les libellés et l'accueil ; le lot 2, les quinze onglets, le tableau de bord, la hauteur des tableaux et le suivi en direct. Rien ne reste de cette liste.
 
 - **La console n'a pas d'en-tête.** Le menu Accueil / Console n'existe que sur l'accueil. La console et les écrans de compte de T10 n'ont pas de menu pour revenir à T9 ; la connexion n'a qu'un bouton « Retour à l'accueil ».
 - **Quinze onglets au même niveau**, sans icône ni regroupement. Un rechargement ramène toujours au tableau de bord et une page ne peut pas être mise en favori.
@@ -47,7 +47,7 @@ Constat fait en 1.2.3. Le lot 1 a réglé l'en-tête, les icônes, les identifia
 
 ## Ce que vaadinUi 3.3.3 apporte et que T9 n'utilise pas
 
-Depuis la 1.3.0, T9 utilise `SiteHeader`, `SiteFooter`, `Tab` avec icône et `T48Theme.Density.COMPACT`.
+Depuis la 1.3.0, T9 utilise `SiteHeader`, `SiteFooter`, `Tab` avec icône et `T48Theme.Density.COMPACT` ; depuis la 1.4.0, `AdminPanel`, `SpecSheet`, `Skeleton`, `setSearchable` et `setTableHeight`.
 
 | Composant | Emploi dans T9 |
 |---|---|
@@ -110,15 +110,22 @@ La classe garde son nom et son `instance()`, comme `T9SettingsStep` : les change
 | Configuration | Serveur, En attente, Historique, Instantanés |
 | Suivi | Système, Audit, Journaux |
 
-Chaque entrée a une icône et une adresse (`/t9Dev/domaines`). `/register` mène à Domaines et `/setting` à Comptes. `TabLayout` ne signale pas le changement d'onglet : l'adresse se met à jour à la construction de la page, déjà refaite à chaque sélection.
+Fait en 1.4.0. Chaque entrée a une icône et une adresse (`/t9Dev/domaines`), et chaque page aussi (`/t9Dev/domaines/entrees-dns`) ; la première page d'une entrée a l'adresse de l'entrée. Choisir un onglet est une navigation : T10 revérifie le droit d'accès, et le bouton « Précédent » revient à la page d'avant. Une adresse inconnue donne la page 404.
+
+- `/register` mène à Domaines, `/setting` à Comptes, page « Préférences DDNS ».
+- Réseau et Base de données gardent une seule page, avec leurs deux parties.
+- `T9Page` porte la liste ; `T9PageTest` fige les adresses, qui sont dans des favoris.
+- Le bandeau de configuration ne s'affiche plus quand il n'y a rien à dire : la vue d'ensemble le dit.
 
 ### 3. Une vue d'ensemble qui répond à trois questions
+
+Faite en 1.4.0 (`T9OverviewPart`), sauf « depuis quand », qui attend l'historique des adresses (F6).
 
 1. **Est-ce que ça marche ?** État du moteur, dernière mise à jour réussie, entrées en erreur ou désynchronisées.
 2. **Quelle est mon adresse ?** IPv4 et IPv6 publiques, et depuis quand (F6).
 3. **Qu'est-ce qui m'attend ?** Changements en attente, comptes bientôt expirés, détecteur arrêté.
 
-Un `AdminPanel` par sujet, suivi en direct par `UpdateServiceListener`.
+Un `AdminPanel` par sujet, suivi en direct par `UpdateServiceListener`. Les entrées en échec y sont nommées, cinq au plus, et viennent en tête du tableau « Entrées DNS ». Un compte est « bientôt expiré » à moins de 30 jours de son échéance.
 
 ### 4. L'accueil
 
@@ -142,19 +149,27 @@ Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
 |---|---|---|---|
 | 0. Corrections | 1.2.4, puis 1.2.5 | D1 à D6, D8, D9, F1, F2, effacement d'un compte, canaux morts, `prod.bundle` | fait |
 | 1. Cadre et textes | 1.3.0 | en-tête et pied, densité compacte, icônes (D7), textes et traductions, noms des utilisateurs | fait |
-| 2. Console | 1.4.0 | huit entrées avec adresse, vue d'ensemble, `SpecSheet`, tableaux à la bonne hauteur, recherche, suivi en direct | chaque page se recharge sur elle-même ; vérifiée à 375, 1024 et 1440 px, en clair et en sombre |
+| 2. Console | 1.4.0 | huit entrées avec adresse, vue d'ensemble, `SpecSheet`, tableaux à la bonne hauteur, recherche, suivi en direct | fait |
 | 3. Fonctions DDNS | 1.5.0 | F3, F4, F5 (compteur), F6, F11, ajout d'un domaine par étapes | une entrée `DESYNC` se répare depuis sa ligne |
 | 4. Exploitation | 1.6.0 | F8, F9, F10, F12, alerte sortante (F5) | une sauvegarde se télécharge et les anciennes s'effacent seules |
 | 5. Espace du titulaire | 1.7.0 | F7, puis F13 | selon la décision 1 |
 
-Le lot 2 est le suivant.
+Le lot 3 est le suivant.
 
 ## Points d'attention
 
-- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0) est à reporter là-bas ; le reste va dans `view/admin`.
+- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page et hauteur des tableaux en 1.4.0) est à reporter là-bas ; le reste va dans `view/admin`.
 - **`prod.bundle` suit la version de Vaadin.** Régénéré en 1.2.5 pour la 25.4.1. Après une montée de version, il faut le régénérer, sinon chaque construction de production recompile l'interface.
-- **vaadinUi peut rester en 3.3.3** pour tous les lots. Deux ajouts l'amélioreraient, sans être nécessaires : un écouteur de sélection sur `TabLayout` et une hauteur automatique sur `GridTable`.
-- **Défauts de vaadinUi 3.3.3, transmis à sa session le 26 décembre 2026.** Contournés dans T9, à retirer une fois corrigés : le menu des comptes agrandit l'en-tête sous 992 px (`SiteFrame` fixe la hauteur), les cartes dépassent de 2 px (`DependenciesView` ajoute une marge), un badge seul s'étire (`HomeView` le met dans un bloc). Visibles d'ici là : l'ombre sous l'en-tête en mode compact, les libellés d'onglet sur deux lignes centrés, « Show password » en anglais.
+- **vaadinUi peut rester en 3.3.3** pour tous les lots.
+- **Défauts de vaadinUi 3.3.3 trouvés au lot 1.** Sa session les a corrigés le 26 décembre 2026, sans publier de version. À la prochaine : retirer trois contournements (hauteur de l'en-tête dans `SiteFrame`, marge dans `DependenciesView`, badge dans un bloc dans `HomeView`), traduire « Show password » avec `PasswordFieldRow.LABEL_REVEAL`, et revoir les écrans de la console, car le mode compact y réduira plus de composants.
+- **Limites de vaadinUi 3.3.3 trouvées au lot 2**, transmises à sa session. Contournées dans T9, à retirer une fois comblées :
+  - un onglet s'arrête à 1024 px et défile dans la page (`AppPanelBase` lève cette limite) ;
+  - sur un téléphone, l'onglet ouvert par une adresse reste hors de vue (`AppPanelBase` l'amène à l'écran) ;
+  - `GridTable` n'a pas de hauteur automatique (`PanelContext.table`) ;
+  - `SpecSheet` laisse un long chemin passer sur la colonne voisine (`SystemPart`, `T9OverviewPart`) ;
+  - `AdminPanel` place ses liens au-dessus de son contenu (`T9OverviewPart`).
+
+  Visibles d'ici là : le lien « Console » de l'en-tête n'est souligné que sur la vue d'ensemble, et la recherche d'un tableau ne lit pas les colonnes de badges, comme l'état d'une entrée.
 - **`Details` n'est pas dans `prod.bundle`.** Depuis la page des versions, chaque construction de production recompile donc l'interface. vaadinUi doit combler cette limite ; `prod.bundle` n'est pas régénéré d'ici là.
 - **Tester sans risque** : `ProgramData` et `T9_DATA_DIR` vers un dossier jetable, port en argument, entrées DNS décochées. Rien ne part alors vers Cloudflare.
 
