@@ -1,13 +1,11 @@
 package com.projectt48.T9.view.admin;
 
-import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.records.EntryChange;
 import com.projectt48.T9.records.PublicAddress;
 import com.projectt48.T9.service.HistoryService;
+import com.projectt48.T9.view.ddns.T9EntryChanges;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.vaadinUi.components.feedback.EmptyState;
-import com.projectt48.vaadinUi.components.feedback.StatusBadge;
-import com.projectt48.vaadinUi.components.feedback.Tone;
 import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
 import com.projectt48.vaadinUi.components.rules.Rules;
@@ -20,8 +18,6 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
  */
 public final class T9HistoryPart extends Composite<VerticalLayout> {
 
-    private static final int SHOWN_CHANGES = 500;
-
     public T9HistoryPart(PanelContext context) {
         getContent().setPadding(false);
 
@@ -33,15 +29,7 @@ public final class T9HistoryPart extends Composite<VerticalLayout> {
         addresses.setSearchable(true);
         addresses.setEmptyState(EmptyState.builder(context.translate("T9PanelHistoryAddressesEmpty")).compact(true).build());
 
-        final GridTable<EntryChange> changes = context.table();
-        changes.addDynamicColumn(context.translate("CsColDate"), change -> PanelContext.formatTime(change.at()));
-        T9Names.userColumn(context, changes, EntryChange::idUser);
-        changes.addDynamicColumn(context.translate("registerSubDomainName"), EntryChange::name, "160px");
-        changes.addComponentColumn(context.translate("registerState"), change -> new StatusBadge(context.label(change.state()),
-                change.state() == SyncState.SYNCED ? Tone.SUCCESS : Tone.ERROR), change -> context.label(change.state()));
-        changes.addDynamicColumn(context.translate("CsColDetails"), change -> detail(context, change), "260px");
-        changes.setSearchable(true);
-        changes.setEmptyState(EmptyState.builder(context.translate("T9PanelHistoryEntriesEmpty")).compact(true).build());
+        final GridTable<EntryChange> changes = T9EntryChanges.table(context, true);
 
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
@@ -52,12 +40,7 @@ public final class T9HistoryPart extends Composite<VerticalLayout> {
 
         context.attempt(() -> {
             addresses.setItems(HistoryService.addresses());
-            changes.setItems(HistoryService.changes(SHOWN_CHANGES));
+            changes.setItems(HistoryService.changes(T9EntryChanges.SHOWN));
         });
-    }
-
-    /** Une entrée revenue à la normale sans qu'une adresse ait changé n'a pas de détail. */
-    private static String detail(PanelContext context, EntryChange change) {
-        return change.detail() == null || change.detail().isBlank() ? context.translate("T9PanelHistoryRecovered") : change.detail();
     }
 }

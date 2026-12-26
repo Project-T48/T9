@@ -14,24 +14,21 @@ import com.projectt48.T9.records.ServiceUser;
 import com.projectt48.T9.service.AlertService;
 import com.projectt48.T9.service.BackupScheduler;
 import com.projectt48.T9.service.DnsConfigurationService;
-import com.projectt48.T9.service.HistoryService;
 import com.projectt48.T9.service.InternalSettingService;
 import com.projectt48.T9.service.NetworkChangeDetector;
 import com.projectt48.T9.service.ServiceUserService;
 import com.projectt48.T9.service.UpdateService;
+import com.projectt48.T9.view.ddns.PublicAddressPanel;
+import com.projectt48.T9.view.ddns.T9Names;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.logFacility.LogAPI;
 import com.projectt48.vaadinUi.components.adminpanel.AdminPanel;
 import com.projectt48.vaadinUi.components.adminpanel.AdminPanelItem;
 import com.projectt48.vaadinUi.components.datadisplay.SpecSheet;
-import com.projectt48.vaadinUi.components.feedback.Skeleton;
 import com.projectt48.vaadinUi.components.feedback.Tone;
-import com.projectt48.vaadinUi.utils.FontAwesomeIcon;
-import com.projectt48.vaadinUi.utils.FontAwesomeStyle;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.DetachEvent;
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 
@@ -59,13 +56,6 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
     private final Span followed = new Span();
     private final Span ignored = new Span();
 
-    private final AdminPanel address;
-    private final Span ipV4 = new Span();
-    private final Span ipV6 = new Span();
-    private final Span checkedAt = new Span();
-    private int awaitedAnswers;
-    private boolean addressFound;
-
     public T9OverviewPart(PanelContext context) {
         this.context = context;
         getContent().getStyle()
@@ -82,28 +72,15 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
                 .addContent(new SpecSheet()
                         .add(context.translate("T9PanelOverviewFollowed"), () -> List.of(followed))
                         .add(context.translate("T9PanelOverviewIgnored"), () -> List.of(ignored)));
-        address = panel("T9PanelOverviewAddress", "globe")
-                .addContent(new SpecSheet()
-                        .add("IPv4", () -> List.of(ipV4))
-                        .add("IPv6", () -> List.of(ipV6))
-                        .add(context.translate("T9PanelOverviewCheckedAt"), () -> List.of(checkedAt)))
-                .add(AdminPanelItem.of(context.translate("T9PanelOverviewCheckAgain"),
-                        context.translate("T9PanelOverviewCheckAgainHelp"), this::lookUpAddress))
+        final PublicAddressPanel address = new PublicAddressPanel(context, context.currentActor())
                 .add(link("T9PanelHistoryAddresses", "T9PanelHistoryAddressesHelp", T9Page.dnsHistory));
         getContent().add(engine, entries, address, waiting(), server());
 
         show(DnsConfigurationService.summary());
-        lookUpAddress();
     }
 
     private AdminPanel panel(String titleKey, String icon) {
-        final AdminPanel panel = new AdminPanel(context.translate(titleKey))
-                .setIcon(FontAwesomeIcon.of(FontAwesomeStyle.SOLID, icon))
-                // la réponse d'abord, les liens ensuite
-                .setContentFirst(true);
-        // la page défile déjà : pas de liste qui défile dans chaque panneau
-        panel.getStyle().set("--admin-panel-items-height", "none").set("--admin-panel-description-height", "none");
-        return panel;
+        return PublicAddressPanel.panel(context.translate(titleKey), icon);
     }
 
     private AdminPanelItem link(String labelKey, String descriptionKey, T9Page page) {
@@ -186,38 +163,6 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
     protected void onDetach(DetachEvent event) {
         UpdateService.getInstanceUpdateService().removeListener(this);
         super.onDetach(event);
-    }
-
-    // ---------------------------------------------------------------- quelle est mon adresse ?
-
-    private void lookUpAddress() {
-        if (awaitedAnswers > 0) return;
-        awaitedAnswers = 2;
-        addressFound = false;
-        address.setStatus(null, Tone.NEUTRAL);
-        checkedAt.setText("—");
-        final UI ui = UI.getCurrent();
-        lookUp(ui, true, ipV4, "settingNoIPv4");
-        lookUp(ui, false, ipV6, "settingNoIPv6");
-    }
-
-    private void lookUp(UI ui, boolean ipv4, Span shown, String missingKey) {
-        shown.removeAll();
-        shown.add(Skeleton.rect("10rem", "1.2em").setLabel(Skeleton.LABEL_LOADING, context.translate("UiLoading")));
-        PublicIpLookup.start(ui, context.currentActor(), ipv4, found -> {
-            shown.setText(found == null ? context.translate(missingKey) : withDate(found, ipv4));
-            addressFound |= found != null;
-            if (--awaitedAnswers > 0) return;
-            checkedAt.setText(PanelContext.formatTime(System.currentTimeMillis()));
-            if (!addressFound) address.setStatus(context.translate("T9PanelOverviewNoAddress"), Tone.ERROR);
-        });
-    }
-
-    /** L'adresse, et depuis quand les fournisseurs donnent la même. */
-    private String withDate(String address, boolean ipv4) {
-        return HistoryService.latestAddress(ipv4)
-                .map(latest -> context.translate("T9PanelOverviewSince").formatted(address, PanelContext.formatTime(latest.since())))
-                .orElse(address);
     }
 
     // ---------------------------------------------------------------- qu'est-ce qui m'attend ?

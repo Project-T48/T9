@@ -74,6 +74,10 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
 
     protected abstract String realmId();
 
+    /**
+     * Le rôle que ce centre sert. Celui des titulaires ({@code USER}) ne dit rien de la configuration de
+     * l'application, et mène à leur compte plutôt qu'à un centre de T10.
+     */
     protected abstract Role panelRole();
 
     protected abstract String titleKey();
@@ -112,7 +116,7 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
         }
         // la page précédente a pu déposer un changement
         banner.removeAll();
-        banner.add(new ConfigBanner(context));
+        if (panelRole() != Role.USER) banner.add(new ConfigBanner(context));
     }
 
     private Optional<Shown> find(String path) {
@@ -188,9 +192,13 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
                         () -> UI.getCurrent().navigate(target)));
             }
         });
-        final String accountsCenter = panelRole() == Role.DEV ? "devCenter" : "adminCenter";
-        row.add(PanelDialogs.button(context.translate("CsOpenAccountsCenter"),
-                () -> UI.getCurrent().navigate(accountsCenter)));
+        final String accounts = switch (panelRole()) {
+            case DEV -> "devCenter";
+            case USER -> "resumeAccount";
+            default -> "adminCenter";
+        };
+        row.add(PanelDialogs.button(context.translate(panelRole() == Role.USER ? "CsOpenAccount" : "CsOpenAccountsCenter"),
+                () -> UI.getCurrent().navigate(accounts)));
         return row;
     }
 
@@ -239,7 +247,7 @@ public abstract class AppPanelBase extends Composite<VerticalLayout> implements 
             return page.factory().apply(context);
         } catch (RuntimeException failure) {
             LOG.log(System.Logger.Level.WARNING, "page " + page.titleKey() + " en échec", failure);
-            return new Span(context.line("CsPageError", failure.getMessage()));
+            return new Span(context.line("CsPageError", context.reason(failure)));
         }
     }
 }

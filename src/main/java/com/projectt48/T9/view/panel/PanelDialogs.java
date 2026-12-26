@@ -116,7 +116,7 @@ public final class PanelDialogs {
         return new Button(text, event -> action.run());
     }
 
-    /** L'icône d'un bouton d'import : {@code ImportRow} ne lui donne pas de texte. */
+    /** L'icône d'un bouton d'import. */
     public static FontAwesomeIcon uploadIcon() {
         return FontAwesomeIcon.of(FontAwesomeStyle.SOLID, "fa-upload");
     }

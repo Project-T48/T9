@@ -1,4 +1,4 @@
-package com.projectt48.T9.view.admin;
+package com.projectt48.T9.view.ddns;
 
 import com.projectt48.T10.api.Accounts;
 import com.projectt48.T9.configstore.ConfigStore;
@@ -21,22 +21,22 @@ import java.util.Set;
  * Le nom lisible de ce que la console désigne par un identifiant : comptes, sections de configuration,
  * auteurs et cibles de l'audit. Les données gardent les identifiants ; seul l'affichage change.
  */
-final class T9Names {
+public final class T9Names {
 
     /** Les mots que T9 écrit lui-même dans l'audit et les révisions, traduits sous {@code Name_<mot>}. */
-    static final Set<String> WORDS = Set.of("server", "ddnsEngine", "networkDetector", "ipProviders", "h2Console", "backup",
+    public static final Set<String> WORDS = Set.of("server", "ddnsEngine", "networkDetector", "ipProviders", "h2Console", "backup",
             "alert", "engine", "database", "process", ConfigStore.ACTOR_SYSTEM, ConfigStore.ACTOR_BOOT, ConfigStore.ACTOR_FILE);
 
     private T9Names() {
     }
 
-    static String of(String id) {
+    public static String of(String id) {
         if (id == null || id.isBlank()) return "—";
         return WORDS.contains(id) ? I18n.translate(I18n.Bundle.general, "Name_" + id) : user(id);
     }
 
     /** Le nom du compte dans T10 ; son identifiant si T10 ne le connaît pas ou ne répond pas. */
-    static String user(String idUser) {
+    public static String user(String idUser) {
         try {
             return Accounts.getUsername(AccountBootstrap.realmId(), idUser);
         } catch (RuntimeException unavailable) {
@@ -49,7 +49,7 @@ final class T9Names {
      * c'est lui que portent les journaux et la base. Un nom n'est demandé qu'une fois à T10 : certains
      * tableaux se redessinent chaque seconde.
      */
-    static <T> void userColumn(PanelContext context, GridTable<T> table, SerializableFunction<T, String> idUser) {
+    public static <T> void userColumn(PanelContext context, GridTable<T> table, SerializableFunction<T, String> idUser) {
         final Map<String, String> names = new HashMap<>();
         table.addDynamicColumn(context.translate("T9PanelColUser"), row -> names.computeIfAbsent(idUser.apply(row), T9Names::user));
         table.getGrid().getColumns().getLast().setTooltipGenerator(idUser::apply);
@@ -60,7 +60,7 @@ final class T9Names {
      * le compte connecté d'abord — il peut ne pas encore être utilisateur du service —, puis tous les
      * utilisateurs connus du service.
      */
-    static void fill(PanelContext context, Select<String> select) {
+    public static void fill(PanelContext context, Select<String> select) {
         final LinkedHashSet<String> users = new LinkedHashSet<>();
         final String actor = context.currentActor();
         if (actor != null && !actor.isBlank() && !ConfigStore.ACTOR_SYSTEM.equals(actor)) users.add(actor);

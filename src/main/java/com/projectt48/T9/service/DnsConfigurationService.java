@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static com.projectt48.T9.service.RegisterService.getAllConfigurationRegister;
 
@@ -68,12 +69,17 @@ public class DnsConfigurationService {
         return loadDnsConfiguration(idUser, idDomain);
     }
 
-    /** L'état de toutes les entrées, tous utilisateurs confondus. */
+    /** L'état de toutes les entrées, tous comptes confondus. */
     public static DnsSummary summary() {
-        return repository.summary();
+        return repository.summary(null);
     }
 
-    public static void removeConfigurationDNS(@NotNull String idUser, @NotNull String idDomain, @NotNull String idSubDomain) throws Exception {
+    /** L'état des entrées d'un seul compte. */
+    public static DnsSummary summary(@NotNull String idUser) {
+        return repository.summary(Objects.requireNonNull(idUser));
+    }
+
+    public static void removeConfigurationDNS(@NotNull String idUser, @NotNull String idDomain, @NotNull String idSubDomain) {
         if (idDomain == null || idSubDomain == null || idUser == null || idUser.isEmpty()) return;
 
         // Suppression ciblée en BDD

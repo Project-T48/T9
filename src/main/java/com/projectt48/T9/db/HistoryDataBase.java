@@ -7,6 +7,8 @@ import com.projectt48.T9.records.EntryChange;
 import com.projectt48.T9.records.PublicAddress;
 import com.projectt48.logFacility.LogAPI;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -97,13 +99,18 @@ public class HistoryDataBase {
         }
     }
 
-    /** Les derniers changements d'entrées, tous comptes confondus, le plus récent d'abord. */
-    public List<EntryChange> changes(int limit) throws SQLException {
+    /**
+     * Les derniers changements d'entrées d'un compte, le plus récent d'abord.
+     *
+     * @param idUser {@code null} pour tous les comptes
+     */
+    public List<EntryChange> changes(@Nullable String idUser, int limit) throws SQLException {
         try (Connection conn = getConnection();
              PreparedStatement stmt = prepare(conn, """
                      SELECT idUser, subDomainName, syncState, detail, changedAt FROM dnsHistory
+                     WHERE idUser = COALESCE(?, idUser)
                      ORDER BY changedAt DESC, id DESC LIMIT ?;
-                     """, limit);
+                     """, idUser, limit);
              ResultSet rs = stmt.executeQuery()) {
             final List<EntryChange> changes = new ArrayList<>();
             while (rs.next()) {

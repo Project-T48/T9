@@ -9,5 +9,5 @@ public enum SyncState {
     SYNCED,     // Le registrar a accepté la mise à jour
     ERROR,      // L'appel a échoué : le détail est dans internalData.lastError
     SKIPPED,    // Entrée non suivie (case décochée) : jamais envoyée au registrar
-    DESYNC      // Le sous-domaine n'existe plus chez le registrar : recharger la zone
+    DESYNC      // Le sous-domaine n'existe plus chez le registrar : le recréer ou le retirer du suivi
 }

@@ -97,6 +97,8 @@ public final class T9BackupsPart extends Composite<VerticalLayout> {
                 ImportRow.builder(new String[]{BackupService.EXTENSION}, this::importBackup)
                         .label(context.translate("T9PanelBackupImport"))
                         .icon(PanelDialogs.uploadIcon())
+                        .buttonText(context.translate("CsChooseFile"))
+                        .dropText(context.translate("CsDropFile"))
                         .confirm(context.translate("T9PanelBackupImport"), context.translate("T9PanelBackupImportConfirm"),
                                 context.translate("CsConfirm"), context.translate("CsCancel"))
                         .messages(context.translate("T9PanelBackupImported"), context.translate("CsActionFailed") + " —",

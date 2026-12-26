@@ -7,6 +7,7 @@ import com.projectt48.T9.context.AccountContext;
 import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.view.admin.T9DevCenter;
+import com.projectt48.T9.view.holder.T9HolderCenter;
 import com.projectt48.T9.view.part.SiteFrame;
 import com.projectt48.vaadinUi.components.cardcontainer.CardContainer;
 import com.projectt48.vaadinUi.components.feedback.StatusBadge;
@@ -79,11 +80,11 @@ public class HomeView extends Composite<VerticalLayout> implements BeforeEnterOb
         getContent().add(SiteFrame.page(cards));
     }
 
-    /** Le geste suivant du visiteur : se connecter, ouvrir la console, ou son compte s'il n'y a pas droit. */
+    /** Le geste suivant du visiteur : se connecter, ouvrir la console, ou ses domaines s'il n'y a pas droit. */
     private static ButtonRow entrance() {
         final HttpSession session = AccountContext.getRawSession();
         if (AccountContext.getIdUser(session) == null) return go("homeSignIn", "login");
-        return SiteFrame.canOpenConsole(session) ? go("homeOpenConsole", T9DevCenter.ROUTE) : go("homeMyAccount", "resumeAccount");
+        return SiteFrame.canOpenConsole(session) ? go("homeOpenConsole", T9DevCenter.ROUTE) : go("homeMyDomains", T9HolderCenter.ROUTE);
     }
 
     private static ButtonRow go(String key, String route) {

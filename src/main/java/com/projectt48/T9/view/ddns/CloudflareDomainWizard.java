@@ -1,4 +1,4 @@
-package com.projectt48.T9.view.admin;
+package com.projectt48.T9.view.ddns;
 
 import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
 import com.projectt48.T9.enums.IpSupport;

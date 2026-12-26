@@ -12,6 +12,8 @@ import com.projectt48.T9.records.DnsSummary;
 import com.projectt48.T9.records.RecordType;
 import com.projectt48.logFacility.LogAPI;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.lang.reflect.Type;
 import java.sql.*;
 import java.util.ArrayList;
@@ -90,6 +92,8 @@ public class DnsListDataBase {
 
     /**
      * Enregistre ou met à jour le domaine principal d'une configuration, avec son utilisateur.
+     *
+     * @throws IllegalStateException si l'écriture échoue
      */
     public void savePrimaryDomain(String idUser, String idConf, String namePrimaryDomain) {
         String upsertSQL = """
@@ -103,7 +107,7 @@ public class DnsListDataBase {
             pstmt.setString(3, namePrimaryDomain);
             pstmt.executeUpdate();
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "domaine " + idConf + " non enregistré", e);
+            throw new IllegalStateException("domaine " + idConf + " non enregistré : " + e.getMessage(), e);
         }
     }
 
@@ -113,6 +117,8 @@ public class DnsListDataBase {
      * Le TTL et les quatre champs d'internalData (état, horodatages, dernière erreur) sont écrits
      * ici comme le reste : le moteur les pose à chaque cycle avant d'appeler cette méthode, et le
      * client Cloudflare renvoie le TTL tel quel lors d'une création d'enregistrement.
+     *
+     * @throws IllegalStateException si l'écriture échoue : elle passait pour faite, avec une ligne de journal
      */
     public void saveDns(String idUser, String idDomain, DnsEntry dns) {
         String upsertSQL = """
@@ -151,7 +157,27 @@ public class DnsListDataBase {
 
             pstmt.executeUpdate();
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "entrée " + dns.idSubDomain + " du domaine " + idDomain + " non enregistrée", e);
+            throw new IllegalStateException("entrée " + dns.subDomainName + " non enregistrée : " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Écrit le TTL et le proxy d'une entrée, et rien d'autre : le moteur a pu changer son état pendant l'appel
+     * au registrar.
+     *
+     * @throws IllegalStateException si l'écriture échoue
+     */
+    public void saveSettings(String idUser, String idDomain, DnsEntry dns) {
+        final String updateSQL = "UPDATE dnsConfigurations SET ttl = ?, extraFeatures = ? WHERE idDomain = ? AND idSubDomain = ? AND idUser = ?;";
+        try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(updateSQL)) {
+            pstmt.setInt(1, dns.getTtl());
+            pstmt.setString(2, gson.toJson(dns.getExtraFeatures()));
+            pstmt.setString(3, idDomain);
+            pstmt.setString(4, dns.idSubDomain);
+            pstmt.setString(5, idUser);
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("réglages de " + dns.subDomainName + " non enregistrés : " + e.getMessage(), e);
         }
     }
 
@@ -258,27 +284,31 @@ public class DnsListDataBase {
     }
 
     /**
-     * L'état de toutes les entrées, tous utilisateurs confondus.
+     * L'état des entrées d'un compte.
      *
+     * @param idUser {@code null} pour tous les comptes
      * @throws IllegalStateException si la base ne répond pas : « aucune erreur » serait alors un mensonge
      */
-    public DnsSummary summary() {
+    public DnsSummary summary(@Nullable String idUser) {
         final String countSQL = """
                     SELECT COUNT(CASE WHEN domainVerified THEN 1 END) AS followed,
                            COUNT(CASE WHEN NOT domainVerified THEN 1 END) AS ignored,
                            COALESCE(MAX(lastSyncAt), 0) AS lastSuccess
-                    FROM dnsConfigurations;
+                    FROM dnsConfigurations
+                    WHERE idUser = COALESCE(?, idUser);
                 """;
         final String failingSQL = """
                     SELECT idUser, subDomainName, syncState, lastError FROM dnsConfigurations
-                    WHERE domainVerified AND syncState IN (?, ?)
+                    WHERE domainVerified AND syncState IN (?, ?) AND idUser = COALESCE(?, idUser)
                     ORDER BY lastModified DESC;
                 """;
         try (Connection conn = getConnection();
              PreparedStatement counts = conn.prepareStatement(countSQL);
              PreparedStatement failures = conn.prepareStatement(failingSQL)) {
+            counts.setString(1, idUser);
             failures.setString(1, SyncState.ERROR.name());
             failures.setString(2, SyncState.DESYNC.name());
+            failures.setString(3, idUser);
             final List<DnsSummary.Failing> failing = new ArrayList<>();
             try (ResultSet rs = failures.executeQuery()) {
                 while (rs.next()) {
@@ -363,47 +393,20 @@ public class DnsListDataBase {
     }
 
     /**
-     * Supprime un sous-domaine, et le domaine principal s'il n'en porte plus aucun, dans une même
-     * transaction.
+     * Supprime un sous-domaine. Le domaine principal reste, même sans aucune entrée : sa configuration existe
+     * toujours, et il perdait son nom à l'écran.
+     *
+     * @throws IllegalStateException si la suppression échoue
      */
     public void deleteDns(String idUser, String idDomain, String idSubDomain) {
-        String deleteSubDomainSQL = "DELETE FROM dnsConfigurations WHERE idDomain = ? AND idSubDomain = ? AND idUser = ?;";
-        String checkRemainingSQL = "SELECT COUNT(*) FROM dnsConfigurations WHERE idDomain = ? AND idUser = ?;";
-        String deletePrimaryDomainSQL = "DELETE FROM dnsPrimaryDomains WHERE idConf = ?;";
-
-        try (Connection conn = getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                try (PreparedStatement stmtDeleteSub = conn.prepareStatement(deleteSubDomainSQL)) {
-                    stmtDeleteSub.setString(1, idDomain);
-                    stmtDeleteSub.setString(2, idSubDomain);
-                    stmtDeleteSub.setString(3, idUser);
-                    stmtDeleteSub.executeUpdate();
-                }
-
-                boolean hasRemainingSubDomains = false;
-                try (PreparedStatement stmtCheck = conn.prepareStatement(checkRemainingSQL)) {
-                    stmtCheck.setString(1, idDomain);
-                    stmtCheck.setString(2, idUser);
-                    try (ResultSet rs = stmtCheck.executeQuery()) {
-                        hasRemainingSubDomains = rs.next() && rs.getInt(1) > 0;
-                    }
-                }
-
-                if (!hasRemainingSubDomains) {
-                    try (PreparedStatement stmtDeletePrimary = conn.prepareStatement(deletePrimaryDomainSQL)) {
-                        stmtDeletePrimary.setString(1, idDomain);
-                        stmtDeletePrimary.executeUpdate();
-                    }
-                }
-                conn.commit();
-            } catch (SQLException e) {
-                // En cas d'erreur sur l'une des étapes, on annule tout pour éviter les données orphelines
-                conn.rollback();
-                throw e;
-            }
+        final String deleteSQL = "DELETE FROM dnsConfigurations WHERE idDomain = ? AND idSubDomain = ? AND idUser = ?;";
+        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(deleteSQL)) {
+            stmt.setString(1, idDomain);
+            stmt.setString(2, idSubDomain);
+            stmt.setString(3, idUser);
+            stmt.executeUpdate();
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "entrée " + idSubDomain + " du domaine " + idDomain + " non supprimée", e);
+            throw new IllegalStateException("entrée " + idSubDomain + " non supprimée : " + e.getMessage(), e);
         }
     }
 }

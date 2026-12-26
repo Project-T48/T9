@@ -12,6 +12,7 @@ import com.projectt48.T9.configstore.SnapshotService;
 
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
 import java.io.Serializable;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -33,6 +34,8 @@ import java.util.function.Supplier;
  * @param names        identifiant → nom lisible : comptes, sections, auteurs et cibles de l'audit
  * @param redeploy     le redéploiement de l'application ; {@code null} si elle n'en a pas
  * @param logChannels  les canaux de journal consultables
+ * @param forOperators l'écran est réservé à qui exploite l'application ; faux pour l'espace d'un titulaire,
+ *                     qui n'a pas à lire les détails de la base ni les gestes d'un administrateur
  */
 public record PanelContext(ConfigStore store,
                            SnapshotService snapshots,
@@ -41,7 +44,8 @@ public record PanelContext(ConfigStore store,
                            Supplier<String> actor,
                            Function<String, String> names,
                            Runnable redeploy,
-                           List<String> logChannels) {
+                           List<String> logChannels,
+                           boolean forOperators) {
 
     private static final System.Logger LOG = System.getLogger(PanelContext.class.getName());
     private static final DateTimeFormatter DATE_TIME =
@@ -110,8 +114,23 @@ public record PanelContext(ConfigStore store,
             PanelDialogs.notify(line("CsActionFailed", refused.getMessage()), false);
         } catch (RuntimeException failure) {
             LOG.log(System.Logger.Level.WARNING, "geste d'exploitation en échec", failure);
-            PanelDialogs.notify(line("CsActionFailed", failure.getMessage()), false);
+            PanelDialogs.notify(line("CsActionFailed", reason(failure)), false);
         }
+    }
+
+    /**
+     * Ce qu'un écran dit d'une panne. L'erreur d'une base de données contient la requête : elle ne s'affiche
+     * qu'à l'exploitant, le journal la garde pour les autres.
+     */
+    public String reason(Throwable failure) {
+        final String message = failure.getMessage();
+        if (forOperators || message == null) return message;
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException && cause.getMessage() != null && message.contains(cause.getMessage())) {
+                return translate("CsStoreUnavailable");
+            }
+        }
+        return message;
     }
 
     /** Demande confirmation, puis le redémarrage supervisé. */

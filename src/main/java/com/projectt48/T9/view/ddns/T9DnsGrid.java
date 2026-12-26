@@ -1,16 +1,17 @@
-package com.projectt48.T9.view.admin;
+package com.projectt48.T9.view.ddns;
 
 import com.projectt48.T9.enums.IpSupport;
 import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.interfaces.UpdateServiceListener;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.DnsList;
-import com.projectt48.T9.model.ExtraFeature;
 import com.projectt48.T9.records.Countdown;
 import com.projectt48.T9.records.RecordType;
 import com.projectt48.T9.records.ZoneChanges;
 import com.projectt48.T9.service.CloudflareConfigService;
+import com.projectt48.T9.service.CloudflareEntryService;
 import com.projectt48.T9.service.DnsConfigurationService;
+import com.projectt48.T9.service.SettingService;
 import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.service.UpdateService;
 import com.projectt48.T9.view.panel.PanelContext;
@@ -23,6 +24,7 @@ import com.projectt48.vaadinUi.components.form.ButtonClass;
 import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.form.row.ButtonRow;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.projectt48.vaadinUi.components.popup.Popup;
 import com.projectt48.vaadinUi.components.tags.Tags;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Component;
@@ -39,6 +41,7 @@ import com.vaadin.flow.component.select.Select;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -49,7 +52,7 @@ import static com.projectt48.T9.service.DnsConfigurationService.getConfiguration
  * Les entrées DNS d'une configuration de domaine, modifiables : suivi de chaque sous-domaine, type
  * d'adresse mis à jour, et suivi en direct du moteur — progression du cycle, lignes rafraîchies à
  * mesure qu'elles sont traitées, grille figée pendant la préparation et la mise à jour. Le domaine se met
- * à jour et sa zone se recharge d'ici, sans toucher aux autres.
+ * à jour et sa zone se recharge d'ici, sans toucher aux autres ; une entrée s'y crée et s'y règle.
  */
 public final class T9DnsGrid extends Composite<VerticalLayout> implements UpdateServiceListener {
 
@@ -63,6 +66,9 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
     private final Button update;
     /** Vrai entre le lancement d'une mise à jour depuis cet écran et sa fin : lui seul en annonce le résultat. */
     private boolean updating;
+    /** Vrai quand le compte à rebours de ce compte est à zéro : le cycle qui commence est le sien. */
+    private boolean due;
+    private String zone = "";
 
     public T9DnsGrid(PanelContext context, String idUser, String idConf) {
         this.context = context;
@@ -78,13 +84,14 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         });
         grid.addComponentColumnWithCustomHeader(all, this::verifiedBox);
         grid.addDynamicColumn(context.translate("registerSubDomainName"), DnsEntry::getSubDomainName, "140px");
+        // à côté du nom : la colonne des actions, figée, cache les dernières quand la place manque
+        grid.addComponentColumn(context.translate("registerState"), entry -> syncBadge(entry.getInternalData().getSyncState()),
+                entry -> context.label(entry.getInternalData().getSyncState()));
         grid.addComponentColumn(context.translate("registerTypeIp"), this::ipSupportSelect);
         grid.addComponentColumn(context.translate("registerType"), entry -> recordTags(entry.getRecordTypeList()),
                 entry -> recordText(entry.getRecordTypeList()));
-        // une adresse IPv6 entière pousserait les actions hors de l'écran : elle passe à la ligne
+        // une adresse IPv6 entière éloignerait les actions du nom : elle passe à la ligne
         grid.getGrid().getColumns().getLast().setAutoWidth(false).setWidth("170px").setFlexGrow(1);
-        grid.addComponentColumn(context.translate("registerState"), entry -> syncBadge(entry.getInternalData().getSyncState()),
-                entry -> context.label(entry.getInternalData().getSyncState()));
         grid.addDynamicColumn(context.translate("registerLastSuccess"), entry -> time(entry.getInternalData().getLastSyncAt()), "165px");
         grid.addComponentColumn(context.translate("CsColActions"), this::action);
         grid.getGrid().getColumns().getLast().setFrozenToEnd(true);
@@ -99,8 +106,9 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         gestures.setWrap(true);
         gestures.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
         for (ButtonRow gesture : List.of(new ButtonRow(ButtonClass.buttonBlue, update),
+                PanelDialogs.action(context.translate("T9PanelDnsCreate"), ButtonClass.buttonGreen, () -> context.attempt(this::openCreation)),
                 PanelDialogs.action(context.translate("T9PanelDnsReload"), ButtonClass.buttonGrey,
-                        () -> confirmReload(context.translate("T9PanelDnsReloadConfirm"))))) {
+                        this::confirmReload))) {
             // une ligne d'action prend toute la largeur : côte à côte, chacune se contente de la sienne
             gesture.getElement().getStyle().set("width", "auto");
             gestures.add(gesture);
@@ -111,7 +119,10 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
     private void load() {
         final DnsList list = getAllConfigurationDNS(idUser, idConf);
         entries.clear();
-        if (list != null) entries.addAll(list.getDnsList());
+        if (list != null) {
+            entries.addAll(list.getDnsList());
+            zone = list.getNameDomain();
+        }
         // ce qui demande un geste d'abord
         entries.sort(Comparator.comparing(entry -> !needsAttention(entry)));
         all.setValue(!entries.isEmpty() && entries.stream().allMatch(DnsEntry::isDomainVerified));
@@ -139,13 +150,18 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
                     context.audit("dns.update", idConf, idUser);
                 }
                 case ALREADY_RUNNING -> PanelDialogs.notify(context.translate("T9PanelDnsUpdateRunning"), false);
-                case USER_INACTIVE -> PanelDialogs.notify(context.translate("T9PanelDnsUpdateInactive"), false);
+                case USER_INACTIVE -> PanelDialogs.notify(inactive(), false);
             }
         });
     }
 
-    private void confirmReload(String message) {
-        PanelDialogs.confirm(context, context.translate("T9PanelDnsReload"), message, () -> {
+    /** Un titulaire ne peut pas s'activer lui-même : le message lui dit à qui s'adresser. */
+    private String inactive() {
+        return context.translate(context.forOperators() ? "T9PanelDnsUpdateInactive" : "T9PanelDnsUpdateSuspended");
+    }
+
+    private void confirmReload() {
+        PanelDialogs.confirm(context, context.translate("T9PanelDnsReload"), context.translate("T9PanelDnsReloadConfirm"), () -> {
             final CloudflareConfigService.Result result = cloudflare.reload(idUser, idConf);
             switch (result.outcome()) {
                 case UPDATED -> {
@@ -170,6 +186,62 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         if (!changes.removed().isEmpty()) names.add(context.translate("T9PanelDnsReloadRemoved"), String.join(", ", changes.removed()));
         if (!changes.unfollowed().isEmpty()) names.add(context.translate("T9PanelDnsReloadUnfollowed"), String.join(", ", changes.unfollowed()));
         PanelDialogs.open(context, context.translate("T9PanelDnsReloaded"), names);
+    }
+
+    // ---------------------------------------------------------------- créer, recréer, régler
+
+    private void openCreation() {
+        final AtomicReference<Popup> popup = new AtomicReference<>();
+        popup.set(PanelDialogs.open(context, context.translate("T9PanelDnsCreate"), T9EntryForm.toCreate(context, zone,
+                SettingService.getConfigurationSetting(idUser).getIpTypeVerify(), (name, families, ttl, proxied) -> context.attempt(() -> {
+                    final CloudflareEntryService.Result result = CloudflareEntryService.create(idUser, idConf, name, families, ttl, proxied);
+                    if (!accepted(result, "dns.create", "T9PanelDnsCreated")) return;
+                    popup.get().close();
+                    load();
+                }))));
+    }
+
+    private void openSettings(DnsEntry entry) {
+        final AtomicReference<Popup> popup = new AtomicReference<>();
+        popup.set(PanelDialogs.open(context, context.translate("T9PanelDnsSettings") + " — " + entry.getSubDomainName(),
+                T9EntryForm.toChange(context, entry, (ttl, proxied) -> context.attempt(() -> {
+                    final CloudflareEntryService.Result result = CloudflareEntryService.change(idUser, idConf, entry, ttl, proxied);
+                    if (!accepted(result, "dns.settings", "T9PanelDnsSettingsSaved")) return;
+                    popup.get().close();
+                    load();
+                }))));
+    }
+
+    /** L'entrée revient dans la zone, puis une mise à jour du domaine constate qu'elle y est. */
+    private void confirmRecreate(DnsEntry entry) {
+        PanelDialogs.confirm(context, context.translate("T9PanelDnsRecreate"),
+                context.translate("T9PanelDnsRecreateConfirm").formatted(entry.getSubDomainName()), () -> {
+                    if (accepted(CloudflareEntryService.recreate(idUser, idConf, entry), "dns.recreate", "T9PanelDnsRecreated")) updateNow();
+                });
+    }
+
+    /**
+     * Inscrit et annonce le résultat d'une écriture.
+     *
+     * @return vrai si quelque chose a changé chez le registrar
+     */
+    private boolean accepted(CloudflareEntryService.Result result, String action, String doneKey) {
+        final String refusal = switch (result.outcome()) {
+            case DONE -> null;
+            case PARTIAL -> context.line("T9PanelDnsPartial", result.detail());
+            case INVALID_NAME -> context.translate("T9PanelDnsNameInvalid");
+            case NAME_TAKEN -> context.translate("T9PanelDnsNameTaken").formatted(result.name());
+            case NOT_IN_ZONE -> context.translate("T9PanelDnsMissing").formatted(result.name());
+            case NO_ADDRESS -> context.line("T9PanelDnsNoAddress", result.detail());
+            case REFUSED -> context.line("T9PanelDnsRefused", result.detail());
+            case BUSY -> context.translate("T9PanelDnsUpdateRunning");
+            case ACCOUNT_INACTIVE -> inactive();
+            case NOT_FOUND -> context.translate("otherSnackbarConfNoExist");
+        };
+        PanelDialogs.notify(refusal == null ? context.translate(doneKey) + " " + result.name() : refusal, refusal == null);
+        final boolean changed = refusal == null || result.outcome() == CloudflareEntryService.Outcome.PARTIAL;
+        if (changed) context.audit(action, idConf, idUser + " — " + result.name());
+        return changed;
     }
 
     static boolean needsAttention(DnsEntry entry) {
@@ -238,24 +310,26 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
     }
 
     /**
-     * Le geste d'une ligne. Une entrée absente de la zone propose de la recharger, ce qui la retire si elle
-     * n'y est toujours pas. Les autres se retirent du suivi : elles reviendront, décochées, au prochain
-     * rechargement ; pour en garder une sans la mettre à jour, décocher suffit.
+     * Les gestes d'une ligne. Une entrée absente de la zone se recrée, les autres se règlent. Toutes se retirent
+     * du suivi : celles que la zone contient reviendront, décochées, au prochain rechargement ; pour en garder une
+     * sans la mettre à jour, décocher suffit.
      */
     private Component action(DnsEntry entry) {
-        if (entry.getInternalData().getSyncState() == SyncState.DESYNC) {
-            return PanelDialogs.button(context.translate("T9PanelDnsReload"), () ->
-                    confirmReload(context.translate("T9PanelDnsMissing").formatted(entry.getSubDomainName())
-                            + " " + context.translate("T9PanelDnsReloadConfirm")));
-        }
+        final boolean missing = entry.getInternalData().getSyncState() == SyncState.DESYNC;
+        final HorizontalLayout actions = new HorizontalLayout(missing
+                ? PanelDialogs.button(context.translate("T9PanelDnsRecreate"), () -> confirmRecreate(entry))
+                : PanelDialogs.button(context.translate("T9PanelDnsSettings"), () -> openSettings(entry)), removal(entry));
+        // l'un sous l'autre sur un écran étroit : côte à côte, la colonne figée cacherait le nom de l'entrée
+        actions.setWrap(true);
+        actions.getStyle().set("max-width", "max(7.5rem, 24vw)").set("gap", "var(--space-2)");
+        return actions;
+    }
+
+    private Button removal(DnsEntry entry) {
         return PanelDialogs.button(context.translate("T9PanelDnsRemove"), () ->
                 PanelDialogs.confirm(context, context.translate("T9PanelDnsRemove"),
                         context.translate("T9PanelDnsRemoveConfirm") + " " + entry.getSubDomainName(), () -> {
-                            try {
-                                DnsConfigurationService.removeConfigurationDNS(idUser, idConf, entry.getIdSubDomain());
-                            } catch (Exception e) {
-                                throw new IllegalStateException(e.getMessage(), e);
-                            }
+                            DnsConfigurationService.removeConfigurationDNS(idUser, idConf, entry.getIdSubDomain());
                             entries.remove(entry);
                             grid.setItems(entries);
                             context.audit("dns.remove", idConf, idUser + " — " + entry.getSubDomainName());
@@ -297,12 +371,8 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         if (entry.getInternalData().getLastError() != null) {
             tags.add(Tags.createTag(context.translate("registerLastError") + " " + entry.getInternalData().getLastError(), Tags.TagType.INSECURE, null));
         }
-        tags.add(Tags.createTag(context.translate("registerTTL") + " " + entry.getTtl(), Tags.TagType.OTHER, null));
-        if (entry.getExtraFeatures() != null) {
-            for (ExtraFeature feature : entry.getExtraFeatures()) {
-                tags.add(Tags.createTag(feature.getFeatureName() + " : " + feature.getFeatureValue(), Tags.TagType.OTHER, null));
-            }
-        }
+        tags.add(Tags.createTag(context.translate("registerTTL") + " " + T9EntryForm.ttlText(context, entry.getTtl()), Tags.TagType.OTHER, null));
+        tags.add(Tags.createTag(context.line("T9PanelProxy", context.translate(entry.isProxied() ? "CsYes" : "CsNo")), Tags.TagType.OTHER, null));
         return tags;
     }
 
@@ -322,6 +392,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         final Long total = snapshot.totalSeconds().get(idUser);
         final Long remaining = snapshot.remainingSeconds().get(idUser);
         if (total == null || remaining == null || total <= 0) return;
+        due = remaining <= 0;
         final int progress = (int) Math.max(0, Math.min(100, (total - remaining) * 100 / total));
         final boolean frozen = remaining <= T9ConfigStore.store().active(T9ConfigStore.DDNS_ENGINE).freezeSecondsFor(total);
         getUI().ifPresent(ui -> ui.access(() -> {
@@ -332,6 +403,8 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
 
     @Override
     public void onCycleStarted() {
+        // un cycle ne traite que les comptes arrivés à échéance : celui d'un autre ne regarde pas cet écran
+        if (!due) return;
         getUI().ifPresent(ui -> ui.access(() -> PanelDialogs.notify(context.translate("otherSnackbarSyncroCycle"), true)));
     }
 

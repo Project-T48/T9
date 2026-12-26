@@ -10,6 +10,9 @@ import java.util.ArrayList;
 
 public class DnsEntry implements Serializable {
 
+    /** Le nom sous lequel {@link ExtraFeature} garde le passage par le proxy du registrar. */
+    public static final String PROXIED = "proxied";
+
     public @Nullable ArrayList<RecordType> recordTypeList = new ArrayList<>();
     public @Nullable ArrayList<ExtraFeature> extraFeatures = new ArrayList<>();
     public @NotNull String subDomainName = "";
@@ -63,6 +66,18 @@ public class DnsEntry implements Serializable {
     public void addExtraFeatures(@Nullable ExtraFeature extraFeatures) {
         if (this.extraFeatures == null) this.extraFeatures = new ArrayList<>();
         this.extraFeatures.add(extraFeatures);
+    }
+
+    /** Les visiteurs passent par le registrar, qui masque l'adresse de l'entrée. */
+    public boolean isProxied() {
+        return extraFeatures != null && extraFeatures.stream()
+                .anyMatch(feature -> PROXIED.equals(feature.getFeatureName()) && Boolean.parseBoolean(feature.getFeatureValue()));
+    }
+
+    public void setProxied(boolean proxied) {
+        if (extraFeatures == null) extraFeatures = new ArrayList<>();
+        extraFeatures.removeIf(feature -> PROXIED.equals(feature.getFeatureName()));
+        extraFeatures.add(new ExtraFeature(PROXIED, Boolean.toString(proxied)));
     }
 
     public String getSubDomainName() {

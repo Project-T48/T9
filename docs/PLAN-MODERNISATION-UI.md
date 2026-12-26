@@ -1,8 +1,8 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 4 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0 et 1.6.0. Le lot 5 n'est pas commencé. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
-Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0.
+Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, puis à la 3.5.1 avec la 1.7.0.
 
 ## Comment la revue a été faite
 
@@ -72,17 +72,17 @@ Depuis la 1.3.0, T9 utilise `SiteHeader`, `SiteFooter`, `Tab` avec icône et `T4
 |---|---|---|---|---|
 | F1 | Joindre les données T9 à l'export d'un compte | fait en 1.2.5 : T9 propose son propre fichier JSON au moment où T10 remet le sien, sans les jetons de registrar | — | — |
 | F2 | Démarrer le détecteur avec T9 | fait en 1.2.4, avec un réglage sur la page « Réseau » | — | — |
-| F3 | Recharger une zone | fait en 1.5.0, depuis la page et depuis la ligne d'une entrée absente de la zone. Les entrées disparues sont retirées, les nouvelles ajoutées sans être suivies, les choix gardés | — | — |
+| F3 | Recharger une zone | fait en 1.5.0, depuis la page. Les entrées disparues sont retirées, les nouvelles ajoutées sans être suivies, les choix gardés | — | — |
 | F4 | Mettre à jour un seul domaine | fait en 1.5.0 : le bouton ne concerne plus que le domaine affiché ; la mise à jour de tous reste sur la page « Moteur DDNS » | — | — |
 | F5 | Être prévenu d'un échec | fait : compteur sur la vue d'ensemble en 1.4.0, état de chaque domaine en 1.5.0, alerte par webhook en 1.6.0 | — | — |
 | F6 | Historique des adresses IP publiques et des mises à jour | fait en 1.5.0, page « Historique » de l'entrée « Domaines » | — | — |
-| F7 | Espace du titulaire : ses domaines, ses réglages, son état | l'étape d'inscription promet « Vous pourrez revenir sur ces choix », mais aucun écran ne le permet hors du rôle `DEV` | à décider | grande |
+| F7 | Espace du titulaire : ses domaines, ses réglages, son état | fait en 1.7.0 : `/mes-domaines`, quatre pages | — | — |
 | F8 | Télécharger, importer et supprimer les instantanés et les sauvegardes | fait en 1.6.0 | — | — |
 | F9 | Sauvegarde planifiée de la base, avec un nombre maximal gardé | fait en 1.6.0, arrêtée tant que personne ne l'active | — | — |
 | F10 | Filtrer et exporter l'audit et les journaux | fait en 1.6.0 : période, action ou niveau, mot-clé, fichier CSV | — | — |
 | F11 | Afficher la dernière réussite d'une entrée | fait en 1.5.0 | — | — |
 | F12 | Retirer du service un utilisateur qui a encore un compte | fait en 1.2.4 pour ceux que T10 ne connaît plus : signalés sur la page « Utilisateurs du service », effacés après confirmation | basse | petite |
-| F13 | Créer une entrée DNS, régler son TTL et son mode proxy | affichés, non modifiables | basse | moyenne |
+| F13 | Créer une entrée DNS, régler son TTL et son mode proxy | fait en 1.7.0, dans la console et dans l'espace du titulaire, avec la recréation d'une entrée absente | — | — |
 | F14 | Autres registrars (OVH, Route 53…) | `RegisterNormalised` est prévu pour | hors de ce plan | grande |
 
 Trois canaux proposés dans « Journaux » (`webSocketSend`, `fonctionPoolConnection`, `sqlSelect`) ne recevaient jamais rien : ils sont retirés en 1.2.5.
@@ -146,7 +146,7 @@ Les états, les modes, les fréquences et les fournisseurs passent par `T9_fr` e
 Fait en 1.5.0.
 
 - **Ajout en trois étapes** (`CloudflareDomainWizard`) : jeton, choix des entrées, résumé. Seules les entrées qui mènent à une adresse que cette machine a eue sont cochées d'avance. Rien n'est enregistré avant la fin.
-- **Une entrée sans enregistrement du type suivi est « Absente de la zone »** (`DESYNC`). Sa ligne ne propose que « Recharger la zone ». La recréer chez Cloudflare reste pour F13.
+- **Une entrée sans enregistrement du type suivi est « Absente de la zone »** (`DESYNC`). Depuis la 1.7.0, sa ligne propose de la recréer ou de la retirer du suivi.
 - **Le moteur n'écrit que l'état et les enregistrements d'une entrée** (`DnsListDataBase.saveState`). Avant, il réécrivait l'entrée entière après son appel : une case décochée pendant ce temps revenait, une entrée retirée réapparaissait.
 - **Historique** (`HistoryService`, gardé un an) : `publicAddresses` vaut pour la machine, sans titulaire ; `dnsHistory` appartient au compte, effacé et exporté avec lui. Une entrée n'y est notée que si son état ou son adresse change.
 
@@ -162,6 +162,33 @@ Fait en 1.6.0.
 - **L'adresse du webhook est un secret** : dans la base chiffrée et non dans la configuration, dont les instantanés sont en clair. L'écran, l'audit et les journaux n'en montrent que l'hôte.
 - **Le CSV contient ce que les filtres montrent**, avec les identifiants en plus des noms. Une cellule qui commence comme une formule est neutralisée.
 
+### 8. L'espace du titulaire
+
+Fait en 1.7.0, dans `view/holder`. Tout compte de T9 connecté y entre, sans permission particulière ; la console reste réservée au rôle `DEV`.
+
+| Adresse | Page |
+|---|---|
+| `/mes-domaines` | Domaines : état des mises à jour, adresse publique, liste des domaines |
+| `/mes-domaines/entrees-dns` | Entrées DNS d'un domaine |
+| `/mes-domaines/historique` | Ce qui est arrivé à ses entrées |
+| `/mes-domaines/preferences` | Préférences DDNS |
+
+- **Chacun ne voit que ce qui est à lui.** L'identifiant du compte vient de la session, jamais de l'adresse ni de l'écran. `CloudflareEntryServiceTest` vérifie qu'un compte qui emploie l'identifiant d'un domaine d'autrui ne lit et n'écrit rien.
+- **La console et l'espace montrent les mêmes composants**, dans `view/ddns`. `T9UserPart` n'ajoute à la console que le choix du compte.
+- **Restent à l'exploitant** (`PanelContext.forOperators`) : créer d'office les enregistrements manquants, lancer la première mise à jour dès l'ajout, l'historique des adresses de la machine, réactiver un compte suspendu, le texte d'une erreur SQL.
+- **Un compte suspendu voit son espace**, avec un message qui le renvoie à un administrateur ; rien ne part vers Cloudflare.
+- Une alerte par webhook nomme aussi les domaines des titulaires : elle est destinée à l'exploitant.
+
+### 9. Créer et régler une entrée
+
+Fait en 1.7.0 (`CloudflareEntryService`).
+
+- **Un nom déjà pris est refusé** : T9 regarde chez Cloudflare s'il y a un A, un AAAA ou un CNAME de ce nom avant de créer. Sans adresse publique connue, rien n'est créé.
+- **Une création acceptée à moitié** garde ce que Cloudflare a accepté et ne suit que cette famille d'adresses. Le message de refus de Cloudflare est affiché.
+- **TTL et proxy valent pour toutes les adresses d'un nom.** Derrière le proxy, le TTL est automatique : Cloudflare n'en accepte pas d'autre.
+- **Un enregistrement créé par le moteur reprend le proxy de son nom.** Avant, une adresse IPv6 ajoutée sans proxy à côté d'une IPv4 derrière le proxy révélait l'adresse cachée.
+- **Ces écritures prennent le verrou du domaine** (`UpdateService.whileIdle`) : jamais en même temps qu'une mise à jour.
+
 ## Les lots
 
 Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
@@ -173,16 +200,14 @@ Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
 | 2. Console | 1.4.0 | huit entrées avec adresse, vue d'ensemble, `SpecSheet`, tableaux à la bonne hauteur, recherche, suivi en direct | fait |
 | 3. Fonctions DDNS | 1.5.0 | F3, F4, F5 (compteur), F6, F11, ajout d'un domaine par étapes, vaadinUi 3.4.0 | fait |
 | 4. Exploitation | 1.6.0 | F8, F9, F10, F12, alerte sortante (F5) | fait |
-| 5. Espace du titulaire | 1.7.0 | F7, puis F13 | selon la décision 1 |
-
-Le lot 5 est le suivant, selon la décision 1.
+| 5. Espace du titulaire | 1.7.0 | F7, puis F13, vaadinUi 3.5.1 | fait |
 
 ## Points d'attention
 
-- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page adresse de chaque page et hauteur des tableaux en 1.4.0 ; retrait des contournements avec vaadinUi 3.4.0 en 1.5.0 ; téléchargement, CSV, période et import d'un instantané en 1.6.0, avec `SnapshotService`) est à reporter là-bas ; le reste va dans `view/admin`.
+- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page et hauteur des tableaux en 1.4.0 ; retrait des contournements avec vaadinUi 3.4.0 en 1.5.0 ; téléchargement, CSV, période et import d'un instantané en 1.6.0, avec `SnapshotService` ; rôle `USER` d'`AppPanelBase`, `forOperators` et `reason` de `PanelContext`, textes d'`ImportRow` en 1.7.0) est à reporter là-bas ; le reste va dans `view/admin`.
 - **`prod.bundle` suit la version de Vaadin.** Régénéré en 1.2.5 pour la 25.4.1. Après une montée de version, il faut le régénérer, sinon chaque construction de production recompile l'interface.
 - **vaadinUi 3.4.0** (1.5.0) comble les limites trouvées aux lots 1 et 2, et T9 n'a plus aucun de leurs contournements. Une version plus ancienne ne convient plus : T9 emploie `setAutoHeight`, `addComponentColumn` avec texte de recherche, `setContentFirst` et `LABEL_REVEAL`.
-- **Le bouton d'`ImportRow` n'a ni texte ni nom pour un lecteur d'écran** (vaadinUi 3.4.0). T9 lui donne une icône. Corrigé par sa session le 26 décembre 2026, sans publier de version : à la prochaine, donner et traduire `buttonText` et `dropText` dans `T9BackupsPart` et `SnapshotPart`.
+- **vaadinUi 3.5.1** (1.7.0) donne au bouton d'`ImportRow` un texte et un nom pour un lecteur d'écran, que T9 traduit, et garde à sa place une colonne figée à droite. Les boutons d'une entrée DNS restent donc visibles sans faire défiler ; sur un téléphone, ils sont l'un sous l'autre pour laisser voir le nom, et l'état vient juste après lui.
 - **`Details` n'est pas dans `prod.bundle`.** Depuis la page des versions, chaque construction de production recompile donc l'interface. vaadinUi doit combler cette limite ; `prod.bundle` n'est pas régénéré d'ici là.
 - **Tester sans risque** : `ProgramData` et `T9_DATA_DIR` vers un dossier jetable, port en argument, entrées DNS décochées. Rien ne part alors vers Cloudflare.
 
@@ -212,7 +237,7 @@ Lu dans la documentation et le code de Prism 2.0.3, avec les précisions de la s
 
 ## À décider
 
-1. **Un espace pour les titulaires (F7) ?** T9 est décrit comme « réservé au développement », mais l'écran de connexion propose « Créer un compte » et l'inscription promet de pouvoir revenir sur ses choix. Proposition : oui, une page simple au lot 5. Sinon, corriger ce texte et fermer l'inscription.
+1. **Un espace pour les titulaires (F7) ?** Décidé le 26 décembre 2026 : oui, ouvert à tout compte de T9. Fait en 1.7.0.
 2. **Quelle alerte sortante (F5) ?** Décidé le 26 décembre 2026 : le webhook, qui ne demande pas de serveur de messagerie. Fait en 1.6.0.
 3. **Combien de temps garder l'historique des adresses (F6) ?** La proposition est appliquée en 1.5.0 : un an, comme l'audit. La durée est dans `HistoryService`.
 4. **Prism v2 pour les sauvegardes ?** Laissé de côté au lot 4, le 26 décembre 2026. Proposition : oui, plus tard, si la photo du coffre est gardée ailleurs et si quelqu'un peut accepter les anciennes clés le jour d'une restauration. Pas pour les jetons, tant que le moteur doit tourner sans Prism.

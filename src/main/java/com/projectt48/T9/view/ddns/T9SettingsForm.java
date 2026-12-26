@@ -1,4 +1,4 @@
-package com.projectt48.T9.view.admin;
+package com.projectt48.T9.view.ddns;
 
 import com.projectt48.T9.enums.IpSupport;
 import com.projectt48.T9.enums.ProviderIpV4;
@@ -18,7 +18,6 @@ import com.vaadin.flow.component.AbstractField;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.checkbox.Checkbox;
-import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextField;
@@ -28,37 +27,25 @@ import com.vaadin.flow.function.SerializableBiConsumer;
 import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
 
 /**
- * Les préférences DDNS d'un utilisateur : adresse IP publique et fournisseurs interrogés, fréquence et
- * première mise à jour, création d'entrées et type d'adresse par défaut. Reprend l'ancien écran de
- * réglages ; l'activation du service par utilisateur est sur la page « Utilisateurs », le détecteur de
- * réseau sur la page « Réseau ».
+ * Les préférences DDNS d'un compte : adresse IP publique et fournisseurs interrogés, fréquence des mises à
+ * jour, type d'adresse par défaut. Chaque valeur s'enregistre dès qu'elle change.
+ *
+ * <p>La première mise à jour immédiate et la création des enregistrements manquants sont des décisions
+ * d'administration : elles n'apparaissent que dans la console.
  */
-public final class T9UserSettingsPart extends Composite<VerticalLayout> {
+public final class T9SettingsForm extends Composite<VerticalLayout> {
 
     private final PanelContext context;
-    private final Select<String> user = new Select<>();
-    private final Div body = new Div();
+    private final String idUser;
 
-    public T9UserSettingsPart(PanelContext context) {
+    public T9SettingsForm(PanelContext context, String idUser) {
         this.context = context;
+        this.idUser = idUser;
         getContent().setPadding(false);
-        body.setWidthFull();
-
-        user.addValueChangeListener(event -> render());
-
-        final FormComponent form = new FormComponent(LabelPosition.ASIDE);
-        form.add(new Rules().createTitle(context.translate("T9PanelUserSettings")),
-                new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user));
-        // à côté et non dedans : les réglages sont un formulaire, et HTML n'en admet pas un dans un autre
-        getContent().add(form, body);
-
-        T9Names.fill(context, user);
+        context.attempt(this::build);
     }
 
-    private void render() {
-        body.removeAll();
-        if (user.isEmpty()) return;
-        final String idUser = user.getValue();
+    private void build() {
         final Setting setting = SettingService.getConfigurationSetting(idUser);
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
@@ -84,29 +71,33 @@ public final class T9UserSettingsPart extends Composite<VerticalLayout> {
                 new SelectRow<>(context.translate("settingShemaSearchIPv6"), context.translate("settingShemaSearchIPv6Help"), providerV6));
 
         // --- mises à jour
-        final Checkbox firstRun = new Checkbox();
-        bind(idUser, "firstRunRunning", firstRun, setting.isFirstRunRunning(), Setting::setFirstRunRunning);
         final Select<UpdateFrequency> frequency = select(UpdateFrequency.values(), context::label);
         bind(idUser, "updateFrequency", frequency, setting.getUpdateFrequency(), (target, value) -> {
             target.setUpdateFrequency(value);
             getInstanceUpdateService().updateDelay(idUser, value.getDelay());
         });
 
-        form.add(rules.createRuleGuideLine(), rules.createBoldSpan(context.translate("settingTitlePartService")),
-                new CheckboxRow(context.translate("settingFirstUpdateNoDelay"), context.translate("settingFirstUpdateNoDelayHelp"), firstRun),
-                new SelectRow<>(context.translate("settingUpdateDelay"), context.translate("settingUpdateDelayHelp"), frequency));
+        form.add(rules.createRuleGuideLine(), rules.createBoldSpan(context.translate("settingTitlePartService")));
+        if (context.forOperators()) {
+            final Checkbox firstRun = new Checkbox();
+            bind(idUser, "firstRunRunning", firstRun, setting.isFirstRunRunning(), Setting::setFirstRunRunning);
+            form.add(new CheckboxRow(context.translate("settingFirstUpdateNoDelay"), context.translate("settingFirstUpdateNoDelayHelp"), firstRun));
+        }
+        form.add(new SelectRow<>(context.translate("settingUpdateDelay"), context.translate("settingUpdateDelayHelp"), frequency));
 
         // --- registrars
-        final Checkbox permitCreate = new Checkbox();
-        bind(idUser, "permitCreateEntry", permitCreate, setting.isPermitCreateEntry(), Setting::setPermitCreateEntry);
         final Select<IpSupport> ipType = select(IpSupport.values(), context::label);
         bind(idUser, "ipTypeVerify", ipType, setting.getIpTypeVerify(), Setting::setIpTypeVerify);
 
-        form.add(rules.createRuleGuideLine(), rules.createBoldSpan(context.translate("settingTitlePartRegister")),
-                new CheckboxRow(context.translate("settingCreateEntry"), context.translate("settingCreateEntryHelp"), permitCreate),
-                new SelectRow<>(context.translate("settingDefaultIpUpdate"), context.translate("settingDefaultIpUpdateHelp"), ipType));
+        form.add(rules.createRuleGuideLine(), rules.createBoldSpan(context.translate("settingTitlePartRegister")));
+        if (context.forOperators()) {
+            final Checkbox permitCreate = new Checkbox();
+            bind(idUser, "permitCreateEntry", permitCreate, setting.isPermitCreateEntry(), Setting::setPermitCreateEntry);
+            form.add(new CheckboxRow(context.translate("settingCreateEntry"), context.translate("settingCreateEntryHelp"), permitCreate));
+        }
+        form.add(new SelectRow<>(context.translate("settingDefaultIpUpdate"), context.translate("settingDefaultIpUpdateHelp"), ipType));
 
-        body.add(form);
+        getContent().add(form);
     }
 
     /**

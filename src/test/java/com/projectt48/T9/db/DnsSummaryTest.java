@@ -32,7 +32,7 @@ class DnsSummaryTest {
 
     @Test
     void withoutEntryNothingHasEverSucceeded() {
-        assertEquals(new DnsSummary(0, 0, 0, List.of()), dns.summary());
+        assertEquals(new DnsSummary(0, 0, 0, List.of()), dns.summary(null));
     }
 
     @Test
@@ -44,13 +44,18 @@ class DnsSummaryTest {
         save("bob", "conf-b", "gone.bob.test", true, SyncState.DESYNC, 300, 0, "absent");
         save("bob", "conf-b", "off.bob.test", false, SyncState.ERROR, 400, 0, "décochée depuis");
 
-        final DnsSummary summary = dns.summary();
+        final DnsSummary summary = dns.summary(null);
 
         assertEquals(3, summary.followed());
         assertEquals(1, summary.ignored());
         assertEquals(100, summary.lastSuccess());
         assertEquals(List.of(new DnsSummary.Failing("bob", "gone.bob.test", SyncState.DESYNC, "absent"),
                 new DnsSummary.Failing("alice", "old.alice.test", SyncState.ERROR, "refusé")), summary.failing());
+
+        // l'espace d'un titulaire ne compte que ses entrées
+        assertEquals(new DnsSummary(2, 0, 100, List.of(new DnsSummary.Failing("alice", "old.alice.test", SyncState.ERROR, "refusé"))),
+                dns.summary("alice"));
+        assertEquals(new DnsSummary(0, 0, 0, List.of()), dns.summary("carole"));
     }
 
     private void save(String idUser, String idConf, String name, boolean followed, SyncState state,

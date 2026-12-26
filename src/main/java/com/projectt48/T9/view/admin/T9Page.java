@@ -1,8 +1,5 @@
 package com.projectt48.T9.view.admin;
 
-import com.projectt48.T9.context.I18n;
-import com.projectt48.T9.enums.LogChannel;
-import com.projectt48.T9.service.T9ConfigStore;
 import com.projectt48.T9.view.panel.AuditLogPart;
 import com.projectt48.T9.view.panel.LogsPart;
 import com.projectt48.T9.view.panel.PanelContext;
@@ -21,20 +18,20 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Les pages de la console de T9, rangées en entrées de menu. T9 est un service réservé au
- * développement : administration, développement et gestion DDNS — anciens écrans d'enregistrement et de
- * réglages compris — forment un seul centre, ouvert au rôle {@code DEV}.
+ * Les pages de la console de T9, rangées en entrées de menu. Administration,
+ * développement et gestion DDNS de tous les comptes — anciens écrans d'enregistrement et de réglages compris —
+ * forment un seul centre, ouvert au rôle {@code DEV}. Chaque titulaire a le sien, {@code T9HolderCenter}.
  *
  * <p>La première page d'une entrée a l'adresse de l'entrée. Une adresse publiée ne change plus : elle est
  * dans des favoris.
  */
 public enum T9Page {
     overview(Entry.overview, "", "T9PanelOverview", "gauge-high", T9OverviewPart::new),
-    registrars(Entry.domains, "", "T9PanelRegistrars", "globe", T9RegistrarsPart::new),
-    dnsEntries(Entry.domains, "entrees-dns", "T9PanelDns", "sitemap", T9DnsEntriesPart::new),
+    registrars(Entry.domains, "", "T9PanelRegistrars", "globe", T9UserPart::domains),
+    dnsEntries(Entry.domains, "entrees-dns", "T9PanelDns", "sitemap", T9UserPart::entries),
     dnsHistory(Entry.domains, "historique", "T9PanelHistory", "timeline", T9HistoryPart::new),
     serviceUsers(Entry.accounts, "", "T9PanelUsers", "users", T9ServiceUsersPart::new),
-    userSettings(Entry.accounts, "preferences", "T9PanelUserSettings", "sliders", T9UserSettingsPart::new),
+    userSettings(Entry.accounts, "preferences", "T9PanelUserSettings", "sliders", T9UserPart::settings),
     engine(Entry.engine, "", "T9PanelEngineTitle", "gears", T9EnginePart::new),
     network(Entry.network, "", "T9PanelNetwork", "network-wired", T9NetworkPart::new),
     database(Entry.database, "", "T9PanelH2Console", "terminal", T9DatabasePart::new),
@@ -99,12 +96,5 @@ public enum T9Page {
 
     private static FontAwesomeIcon icon(String name) {
         return FontAwesomeIcon.of(FontAwesomeStyle.SOLID, name);
-    }
-
-    /** T9 ne se redéploie pas à chaud : ses changements passent par un redémarrage. */
-    static PanelContext context() {
-        return new PanelContext(T9ConfigStore.store(), T9ConfigStore.snapshots(), T9ConfigStore.restart(),
-                key -> I18n.translate(I18n.Bundle.general, key), T9ConfigStore::currentActor, T9Names::of, null,
-                Arrays.stream(LogChannel.values()).map(LogChannel::getValue).toList());
     }
 }

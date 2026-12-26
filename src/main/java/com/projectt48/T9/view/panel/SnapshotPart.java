@@ -53,6 +53,8 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
                 ImportRow.builder(new String[]{".xml"}, this::importSnapshot)
                         .label(context.translate("CsSnapshotImport"))
                         .icon(PanelDialogs.uploadIcon())
+                        .buttonText(context.translate("CsChooseFile"))
+                        .dropText(context.translate("CsDropFile"))
                         .confirm(context.translate("CsSnapshotImport"), context.translate("CsSnapshotImportConfirm"),
                                 context.translate("CsConfirm"), context.translate("CsCancel"))
                         .messages(context.translate("CsSnapshotImported"), context.translate("CsActionFailed") + " —",

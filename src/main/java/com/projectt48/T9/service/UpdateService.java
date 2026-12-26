@@ -15,12 +15,14 @@ import com.projectt48.logFacility.LogAPI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static com.projectt48.T9.service.ServiceUserService.updateAndGetListUserEnable;
 import static com.projectt48.T9.service.SettingService.getConfigurationSetting;
@@ -395,6 +397,21 @@ public class UpdateService {
             }
         });
         return DomainUpdate.STARTED;
+    }
+
+    /**
+     * Exécute une écriture chez le registrar pendant que ni le cycle ni une autre demande ne traitent ce
+     * domaine : à deux, ils créeraient deux fois le même enregistrement.
+     *
+     * @return vide si le domaine est en cours de traitement ; rien n'a alors été fait
+     */
+    <T> Optional<T> whileIdle(String idConf, Supplier<T> write) {
+        if (!domainsInProgress.add(idConf)) return Optional.empty();
+        try {
+            return Optional.of(write.get());
+        } finally {
+            domainsInProgress.remove(idConf);
+        }
     }
 
     public synchronized void forceImmediateUpdate() {

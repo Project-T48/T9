@@ -9,7 +9,6 @@ import com.google.gson.JsonParser;
 import com.projectt48.T9.enums.Length;
 import com.projectt48.T9.enums.InternalString;
 import com.projectt48.T9.enums.IpSupport;
-import com.projectt48.T9.model.ExtraFeature;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.CloudflareConf;
 import com.projectt48.T9.model.DnsList;
@@ -19,6 +18,7 @@ import jakarta.annotation.Nonnull;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -39,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 public class CloudflareHttpClient {
@@ -105,7 +106,8 @@ public class CloudflareHttpClient {
         return parseRecords(type, records(cloudflareConf, timeout), zoneName.isEmpty() ? cloudflareConf.getZoneId() : zoneName);
     }
 
-    private static String zoneName(CloudflareConf conf, int timeout) {
+    /** Le nom de domaine de la zone ; vide si Cloudflare ne le donne pas. */
+    static String zoneName(CloudflareConf conf, int timeout) {
         try {
             final JsonElement result = json(sendRequest(zoneUrl(conf), conf.getTokenAuth(), "GET", null, timeout)).get("result");
             return result != null && result.isJsonObject() ? text(result.getAsJsonObject(), "name") : "";
@@ -180,8 +182,8 @@ public class CloudflareHttpClient {
             entry.addRecordType(new RecordType(type, text(record, "content")));
             if (record.has("ttl") && !record.get("ttl").isJsonNull()) entry.setTtl(record.get("ttl").getAsInt());
             if (record.has("proxied") && !record.get("proxied").isJsonNull()
-                    && entry.getExtraFeatures().stream().noneMatch(feature -> "proxied".equals(feature.getFeatureName()))) {
-                entry.addExtraFeatures(new ExtraFeature("proxied", Boolean.toString(record.get("proxied").getAsBoolean())));
+                    && entry.getExtraFeatures().stream().noneMatch(feature -> DnsEntry.PROXIED.equals(feature.getFeatureName()))) {
+                entry.setProxied(record.get("proxied").getAsBoolean());
             }
             families.computeIfAbsent(name, key -> EnumSet.noneOf(IpSupport.class)).add(isA ? IpSupport.IPV4 : IpSupport.IPV6);
         }
@@ -224,13 +226,15 @@ public class CloudflareHttpClient {
 
         final JSONArray array = result.getJSONArray("result");
         if (array.isEmpty()) {
-            return DnsUpdateResult.desynchronized(info.getSubDomainName() + " n'existe plus chez Cloudflare : rechargez la zone");
+            return DnsUpdateResult.desynchronized(info.getSubDomainName() + " n'existe plus chez Cloudflare : recréez l'entrée ou retirez-la du suivi");
         }
 
         final IpSupport ipSupport = info.getIpSupport();
         final List<String> existingTypes = new ArrayList<>();
         final Set<RecordType> records = new LinkedHashSet<>();
         boolean followedFound = false;
+        // un enregistrement ajouté sans proxy à côté d'un autre qui en a un dévoilerait l'adresse cachée
+        boolean proxied = info.isProxied();
         final List<String> done = new ArrayList<>();
         final List<String> errors = new ArrayList<>();
 
@@ -245,6 +249,7 @@ public class CloudflareHttpClient {
             final boolean isA = "A".equals(remoteType);
             final boolean isAAAA = "AAAA".equals(remoteType);
             if (!isA && !isAAAA) continue;
+            if (jsonRecord.has("proxied")) proxied = jsonRecord.optBoolean("proxied");
 
             final String remoteIp = jsonRecord.getString("content");
             final String targetIp = isA ? ipA : ipAAAA;
@@ -270,8 +275,8 @@ public class CloudflareHttpClient {
 
         // Section de création d'entrées manquantes si activé
         if (createEntry) {
-            createMissing(existingTypes, "AAAA", ipAAAA, ipSupport, IpSupport.IPV6, info, token, recordsUrl, records, done, errors);
-            createMissing(existingTypes, "A", ipA, ipSupport, IpSupport.IPV4, info, token, recordsUrl, records, done, errors);
+            createMissing(existingTypes, "AAAA", ipAAAA, ipSupport, IpSupport.IPV6, info, proxied, cloudflareConf, records, done, errors);
+            createMissing(existingTypes, "A", ipA, ipSupport, IpSupport.IPV4, info, proxied, cloudflareConf, records, done, errors);
         }
 
         final List<RecordType> now = List.copyOf(records);
@@ -281,7 +286,7 @@ public class CloudflareHttpClient {
         }
         if (!done.isEmpty()) return DnsUpdateResult.updated(String.join(", ", done), now);
         return followedFound ? DnsUpdateResult.unchanged(now)
-                : DnsUpdateResult.desynchronized(info.getSubDomainName() + " n'a plus d'enregistrement du type suivi chez Cloudflare : rechargez la zone");
+                : DnsUpdateResult.desynchronized(info.getSubDomainName() + " n'a plus d'enregistrement du type suivi chez Cloudflare : recréez l'entrée ou retirez-la du suivi");
     }
 
     /**
@@ -295,31 +300,80 @@ public class CloudflareHttpClient {
      * Chez Cloudflare, l'automatique s'écrit {@code 1} ; envoyer {@code 0} fait rejeter la création
      * de l'enregistrement.
      */
-    private int cloudflareTtl(int ttl) {
-        return ttl > 0 ? ttl : 1;
+    private static int cloudflareTtl(int ttl, boolean proxied) {
+        // derrière le proxy, Cloudflare n'accepte que l'automatique
+        return ttl > 0 && !proxied ? ttl : 1;
     }
 
     // Création d'un type d'enregistrement absent (POST)
-    private void createMissing(List<String> existingTypes, String type, String ip, IpSupport currentSupport, IpSupport targetSupport,
-                               DnsEntry info, String token, String urlCreate, Set<RecordType> records, List<String> done, List<String> errors) throws Exception {
+    private static void createMissing(List<String> existingTypes, String type, String ip, IpSupport currentSupport, IpSupport targetSupport,
+                                      DnsEntry info, boolean proxied, CloudflareConf conf, Set<RecordType> records, List<String> done,
+                                      List<String> errors) throws Exception {
         if (existingTypes.contains(type) || !supports(currentSupport, targetSupport)) return;
         if (ip == null || ip.isEmpty()) {
             errors.add("création " + type + " impossible : adresse publique introuvable");
             return;
         }
-        final JSONObject payload = new JSONObject();
-        payload.put("type", type);
-        payload.put("name", info.getSubDomainName());
-        payload.put("content", ip);
-        payload.put("ttl", cloudflareTtl(info.getTtl()));
-
-        final String resultCreate = sendRequest(urlCreate, token, "POST", payload.toString(), REQUEST_TIMEOUT_MS);
-        if (resultCreate.matches("\\d+")) {
-            errors.add("création " + type + " refusée : HTTP " + resultCreate);
+        final Optional<String> refusal = createRecord(conf, type, info.getSubDomainName(), ip, info.getTtl(), proxied);
+        if (refusal.isPresent()) {
+            errors.add("création " + type + " refusée : " + refusal.get());
         } else {
             done.add(type + " créé → " + ip);
             records.add(new RecordType(type, ip));
         }
+    }
+
+    // ==========================================
+    // ENREGISTREMENTS D'UN NOM, À LA DEMANDE
+    // ==========================================
+
+    /** Un enregistrement de la zone. */
+    record ZoneRecord(String id, String type, String content) {
+    }
+
+    /** Tous les enregistrements qui portent ce nom, quel que soit leur type. */
+    static List<ZoneRecord> recordsNamed(CloudflareConf conf, String name, int timeout) throws Exception {
+        final JsonElement result = json(sendRequest(zoneUrl(conf) + "/dns_records?name=" + URLEncoder.encode(name, StandardCharsets.UTF_8),
+                conf.getTokenAuth(), "GET", null, timeout)).get("result");
+        if (result == null || !result.isJsonArray()) {
+            throw new RuntimeException("Réponse Cloudflare invalide : absence du champ 'result'");
+        }
+        final List<ZoneRecord> records = new ArrayList<>();
+        for (JsonElement element : result.getAsJsonArray()) {
+            final JsonObject record = element.getAsJsonObject();
+            records.add(new ZoneRecord(text(record, "id"), text(record, "type"), text(record, "content")));
+        }
+        return records;
+    }
+
+    /** @return vide si Cloudflare a créé l'enregistrement, sinon la raison de son refus */
+    static Optional<String> createRecord(CloudflareConf conf, String type, String name, String address, int ttl, boolean proxied) throws Exception {
+        return refusal(exchange(zoneUrl(conf) + "/dns_records", conf.getTokenAuth(), "POST", new JSONObject()
+                .put("type", type).put("name", name).put("content", address)
+                .put("ttl", cloudflareTtl(ttl, proxied)).put("proxied", proxied).toString(), REQUEST_TIMEOUT_MS));
+    }
+
+    /**
+     * Règle le TTL et le proxy d'un enregistrement ; son adresse ne change pas.
+     *
+     * @return vide si Cloudflare a accepté, sinon la raison de son refus
+     */
+    static Optional<String> changeRecord(CloudflareConf conf, String idRecord, int ttl, boolean proxied) throws Exception {
+        return refusal(exchange(zoneUrl(conf) + "/dns_records/" + idRecord, conf.getTokenAuth(), "PATCH", new JSONObject()
+                .put("ttl", cloudflareTtl(ttl, proxied)).put("proxied", proxied).toString(), REQUEST_TIMEOUT_MS));
+    }
+
+    /** « HTTP 400 — An identical record already exists. » : le code seul ne dit pas quoi corriger. */
+    private static Optional<String> refusal(HttpResponse<String> response) {
+        if (response.statusCode() >= 200 && response.statusCode() < 300) return Optional.empty();
+        String reason = "";
+        try {
+            final JSONArray errors = new JSONObject(response.body()).optJSONArray("errors");
+            if (errors != null && !errors.isEmpty()) reason = errors.getJSONObject(0).optString("message");
+        } catch (JSONException notCloudflare) {
+            // un relais a répondu à sa place : le code suffit
+        }
+        return Optional.of("HTTP " + response.statusCode() + (reason.isBlank() ? "" : " — " + reason.substring(0, Math.min(reason.length(), 200))));
     }
 
     /**

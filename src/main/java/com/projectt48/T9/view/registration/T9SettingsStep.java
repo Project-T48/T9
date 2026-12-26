@@ -31,9 +31,10 @@ import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
  *
  * <h2>Ce qu'elle demande, et ce qu'elle laisse</h2>
  * Ce que le titulaire sait de son réseau : la famille d'adresses à suivre, les fournisseurs qui la
- * détectent, la fréquence des mises à jour. Le droit de créer des entrées ({@code permitCreateEntry})
- * et la première mise à jour immédiate restent des décisions d'administration — panel
- * {@code T9UserSettingsPart}, qui peut aussi revenir sur tout ce qui est choisi ici.
+ * détectent, la fréquence des mises à jour. La création automatique des enregistrements manquants
+ * ({@code permitCreateEntry}) et la première mise à jour immédiate restent des décisions d'administration.
+ * Le titulaire revient sur ses choix dans « Mes domaines », un administrateur sur tous dans la console : le
+ * même formulaire, {@code T9SettingsForm}.
  *
  * <p>Un compte déjà réglé — par lui ou par un administrateur, avant que l'étape n'existe — passe sans
  * formulaire. Les autres partent des valeurs par défaut.

@@ -11,6 +11,7 @@ import com.projectt48.logFacility.LogAPI;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -71,7 +72,13 @@ public final class HistoryService {
 
     /** Les derniers changements d'entrées, tous comptes confondus, le plus récent d'abord. */
     public static List<EntryChange> changes(int limit) {
-        return read(() -> repository.changes(limit));
+        return read(() -> repository.changes(null, limit));
+    }
+
+    /** Les derniers changements des entrées d'un seul compte. */
+    public static List<EntryChange> changes(String idUser, int limit) {
+        Objects.requireNonNull(idUser);
+        return read(() -> repository.changes(idUser, limit));
     }
 
     private static IpSupport family(boolean ipv4) {

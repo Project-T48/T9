@@ -6,6 +6,7 @@ import com.projectt48.T10.interfaces.RequiredPermission;
 import com.projectt48.T10.security.T10Permissions;
 import com.projectt48.T9.context.AccountBootstrap;
 import com.projectt48.T9.realm.T9;
+import com.projectt48.T9.view.ddns.T9PanelContext;
 import com.projectt48.T9.view.panel.AppPanelBase;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.T9.view.panel.PanelEntry;
@@ -66,7 +67,7 @@ public class T9DevCenter extends AppPanelBase {
 
     @Override
     protected PanelContext createContext(VaadinSession session) {
-        return T9Page.context();
+        return T9PanelContext.forOperators();
     }
 
     @Override

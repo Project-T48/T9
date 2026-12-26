@@ -11,6 +11,7 @@ import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.functions.T9Version;
 import com.projectt48.T9.view.DependenciesView;
 import com.projectt48.T9.view.admin.T9DevCenter;
+import com.projectt48.T9.view.holder.T9HolderCenter;
 import com.projectt48.logFacility.LogAPI;
 import com.projectt48.vaadinUi.components.feedback.Skeleton;
 import com.projectt48.vaadinUi.components.maincontent.MainContent;
@@ -83,14 +84,15 @@ public final class SiteFrame {
     }
 
     /**
-     * La console n'est pas proposée à un compte à qui elle serait refusée. Sans compte connecté, elle
-     * l'est : T10 fait passer par la connexion, puis y ramène.
+     * « Mes domaines » est ouvert à tout compte. La console n'est pas proposée à un compte à qui elle serait
+     * refusée. Sans compte connecté, les deux le sont : T10 fait passer par la connexion, puis y ramène.
      *
      * <p>L'accueil est désigné par son alias : vaadinUi ignore une entrée dont l'adresse est vide.
      */
     private static List<NavMenuItem> items(HttpSession session, String idUser) {
         final List<NavMenuItem> items = new ArrayList<>();
         items.add(link("home", "menuHome"));
+        items.add(link(T9HolderCenter.ROUTE, "menuMyDomains"));
         if (idUser == null || canOpenConsole(session)) items.add(link(T9DevCenter.ROUTE, "menuConsole"));
         return items;
     }

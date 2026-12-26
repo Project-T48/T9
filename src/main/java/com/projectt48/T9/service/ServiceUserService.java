@@ -16,6 +16,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 public class ServiceUserService {
     private static final ServiceUserDataBase repository = new ServiceUserDataBase();
@@ -116,6 +117,11 @@ public class ServiceUserService {
         }
         users.sort(Comparator.comparing(ServiceUser::idUser));
         return users;
+    }
+
+    /** L'inscription d'un compte au service ; vide s'il n'y est pas inscrit. */
+    public static Optional<ServiceUser> getUser(String idUser) {
+        return getAllUsers().stream().filter(user -> user.idUser().equals(idUser)).findFirst();
     }
 
     public static UserServiceStatus getUserStatus(String idUser) {

@@ -55,6 +55,8 @@ public class CloudflareConfigService implements ConfigurationService<CloudflareC
         conf.setZoneId(zoneId.trim());
         conf.setTokenAuth(token.trim());
         try {
+            // l'identifiant entre dans l'adresse appelée
+            if (!conf.getZoneId().matches("[0-9A-Za-z]+")) return new Zone(Outcome.INVALID_CREDENTIALS, conf, null);
             if (!credentialsAccepted(conf)) return new Zone(Outcome.INVALID_CREDENTIALS, conf, null);
             if (findExistingConfigId(idUser, conf) != null) return new Zone(Outcome.ALREADY_EXISTS, conf, null);
 
