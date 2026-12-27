@@ -10,7 +10,8 @@ import java.io.Serializable;
 public class Setting implements Serializable {
     private boolean permitCreateEntry = false, firstRunRunning = false;
     private IpSupport ipTypeVerify = IpSupport.IPV4_AND_IPV6;
-    private UpdateFrequency updateFrequency = UpdateFrequency.DAILY;
+    // une fois par jour, une adresse changée le matin restait fausse jusqu'au lendemain
+    private UpdateFrequency updateFrequency = UpdateFrequency.EVERY_15_MINUTES;
     private ProviderIpV4 ipV4 = ProviderIpV4.provider_A;
     private ProviderIpV6 IpV6 = ProviderIpV6.provider_A;
 

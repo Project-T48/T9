@@ -12,8 +12,10 @@ import java.util.List;
  * @param records les enregistrements A et AAAA de l'entrée chez le registrar, après l'opération ; vide s'ils
  *                sont inconnus
  * @param changed au moins un enregistrement a changé — possible même en échec : l'IPv4 posée, l'IPv6 refusée
+ * @param passing la panne peut finir d'elle-même — réseau, adresse introuvable, registrar débordé : un
+ *                nouvel essai a un sens. Un refus net, comme un jeton révoqué, attend qu'on le corrige
  */
-public record DnsUpdateResult(Outcome outcome, String detail, List<RecordType> records, boolean changed) {
+public record DnsUpdateResult(Outcome outcome, String detail, List<RecordType> records, boolean changed, boolean passing) {
 
     public enum Outcome {
         /** Au moins un enregistrement a été modifié ou créé. */
@@ -36,24 +38,28 @@ public record DnsUpdateResult(Outcome outcome, String detail, List<RecordType> r
     }
 
     public static DnsUpdateResult updated(String detail, List<RecordType> records) {
-        return new DnsUpdateResult(Outcome.UPDATED, detail, records, true);
+        return new DnsUpdateResult(Outcome.UPDATED, detail, records, true, false);
     }
 
     public static DnsUpdateResult unchanged(List<RecordType> records) {
-        return new DnsUpdateResult(Outcome.UNCHANGED, "", records, false);
+        return new DnsUpdateResult(Outcome.UNCHANGED, "", records, false, false);
     }
 
     public static DnsUpdateResult failed(String detail) {
-        return new DnsUpdateResult(Outcome.FAILED, detail, List.of(), false);
+        return failed(detail, false);
+    }
+
+    public static DnsUpdateResult failed(String detail, boolean passing) {
+        return failed(detail, List.of(), false, passing);
     }
 
     /** Un échec sur une partie des enregistrements. */
-    public static DnsUpdateResult failed(String detail, List<RecordType> records, boolean changed) {
-        return new DnsUpdateResult(Outcome.FAILED, detail, records, changed);
+    public static DnsUpdateResult failed(String detail, List<RecordType> records, boolean changed, boolean passing) {
+        return new DnsUpdateResult(Outcome.FAILED, detail, records, changed, passing);
     }
 
     public static DnsUpdateResult desynchronized(String detail) {
-        return new DnsUpdateResult(Outcome.DESYNCHRONIZED, detail, List.of(), false);
+        return new DnsUpdateResult(Outcome.DESYNCHRONIZED, detail, List.of(), false, false);
     }
 
     public boolean succeeded() {

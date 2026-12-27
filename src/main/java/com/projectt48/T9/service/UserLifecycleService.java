@@ -10,7 +10,6 @@ import com.projectt48.T9.db.AccountDataBase;
 import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.functions.T9Version;
-import com.projectt48.T9.model.Setting;
 import com.projectt48.T9.records.ServiceUser;
 import com.projectt48.logFacility.LogAPI;
 
@@ -42,9 +41,7 @@ public class UserLifecycleService {
         if (UserServiceStatus.userEnabled.equals(status)) {
             engine.refreshDomains(idUser);
             if (!engine.isUserClockTracking(idUser)) {
-                Setting setting = getConfigurationSetting(idUser);
-                long delay = (long) setting.getUpdateFrequency().getDelay();
-                engine.startUserClock(idUser, delay);
+                engine.startUserClock(idUser, getConfigurationSetting(idUser));
                 LogAPI.info(CHANNEL, "connexion : " + idUser + " rattaché au moteur DDNS");
             }
         }
@@ -60,10 +57,8 @@ public class UserLifecycleService {
         UserServiceStatus newStatus = ServiceUserService.getUserStatus(idUser);
 
         if (UserServiceStatus.userEnabled.equals(newStatus)) {
-            Setting setting = getConfigurationSetting(idUser);
-            long delay = (long) setting.getUpdateFrequency().getDelay();
             engine.refreshDomains(idUser);
-            engine.startUserClock(idUser, delay);
+            engine.startUserClock(idUser, getConfigurationSetting(idUser));
             LogAPI.info(CHANNEL, "service DDNS activé pour " + idUser);
         } else {
             engine.stopUserClock(idUser);
@@ -80,7 +75,7 @@ public class UserLifecycleService {
 
         ServiceUserService.removeManualDisable(idUser);
         engine.refreshDomains(idUser);
-        engine.startUserClock(idUser, getConfigurationSetting(idUser).getUpdateFrequency().getDelay());
+        engine.startUserClock(idUser, getConfigurationSetting(idUser));
         LogAPI.info(CHANNEL, "compte " + idUser + " réactivé et rattaché au moteur DDNS");
     }
 

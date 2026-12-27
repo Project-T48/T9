@@ -13,6 +13,7 @@ import com.projectt48.T9.records.DdnsEngineSetting;
 import com.projectt48.logFacility.LogAPI;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,7 +23,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import static com.projectt48.T9.service.ServiceUserService.updateAndGetListUserEnable;
 import static com.projectt48.T9.service.SettingService.getConfigurationSetting;
@@ -34,8 +37,9 @@ public class UpdateService {
 
     private final List<UpdateServiceListener> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, List<String>> activeDomainsPerUser = new ConcurrentHashMap<>();
-    private final Map<String, Long> cycleDurationSeconds = new ConcurrentHashMap<>();
-    private final Map<String, Long> timeRemaining = new ConcurrentHashMap<>();
+    /** L'horloge de chaque compte suivi. */
+    private final Map<String, UserClock> clocks = new ConcurrentHashMap<>();
+    private final Supplier<ScheduledExecutorService> newScheduler;
     private ScheduledExecutorService scheduler;
     // écrit par le fil du moteur, lu par l'interface : volatile, sans quoi un écran peut voir un état périmé
     private volatile SyncState currentStatus = SyncState.STOPPED;
@@ -61,10 +65,25 @@ public class UpdateService {
      */
     private final Set<String> domainsInProgress = ConcurrentHashMap.newKeySet();
 
+    /** Le temps avant de relire des comptes que la base n'a pas pu donner. */
+    private static final int RELOAD_SECONDS = 60;
+    /** Les secondes avant cette relecture ; 0 si tous les comptes actifs sont suivis. */
+    private int reloadIn;
+
     /** Ce que devient une mise à jour demandée pour un domaine. */
     public enum DomainUpdate { STARTED, ALREADY_RUNNING, USER_INACTIVE }
 
     private UpdateService() {
+        this(() -> Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "DDNS-Clock-Core");
+            t.setDaemon(true);
+            return t;
+        }));
+    }
+
+    /** Un moteur dont les tests font avancer l'horloge eux-mêmes. */
+    UpdateService(Supplier<ScheduledExecutorService> newScheduler) {
+        this.newScheduler = newScheduler;
     }
 
     public static UpdateService getInstanceUpdateService() {
@@ -75,20 +94,19 @@ public class UpdateService {
     // API PUBLIQUE POUR L'ORCHESTRATEUR (CONTRÔLE DE LA MÉMOIRE A CHAUD)
     // ==========================================================================
 
-    public synchronized void startUserClock(String idUser, long delayInSeconds) {
-        this.cycleDurationSeconds.put(idUser, delayInSeconds);
-        this.timeRemaining.put(idUser, delayInSeconds);
+    /** Rattache un compte au moteur : sa première mise à jour vient vite, les suivantes à sa fréquence. */
+    public synchronized void startUserClock(String idUser, Setting setting) {
+        clocks.put(idUser, UserClock.joining(setting));
         refreshUiCountdown();
     }
 
     public synchronized void stopUserClock(String idUser) {
-        this.cycleDurationSeconds.remove(idUser);
-        this.timeRemaining.remove(idUser);
+        clocks.remove(idUser);
         refreshUiCountdown();
     }
 
     public boolean isUserClockTracking(String idUser) {
-        return this.cycleDurationSeconds.containsKey(idUser);
+        return clocks.containsKey(idUser);
     }
 
     private void refreshUiCountdown() {
@@ -98,14 +116,13 @@ public class UpdateService {
 
     private Countdown snapshot() {
         final DdnsEngineSetting engine = engineSetting();
-        final boolean anyFrozen = timeRemaining.entrySet().stream()
-                .anyMatch(entry -> isFrozen(engine, entry.getKey(), entry.getValue()));
-        return new Countdown(new ConcurrentHashMap<>(timeRemaining), new ConcurrentHashMap<>(cycleDurationSeconds), anyFrozen);
+        final Map<String, UserClock> now = Map.copyOf(clocks);
+        return new Countdown(secondsOf(now, UserClock::remaining), secondsOf(now, UserClock::total), now.values().stream()
+                .anyMatch(clock -> clock.remaining() <= engine.freezeSecondsFor(clock.total())));
     }
 
-    private boolean isFrozen(DdnsEngineSetting engine, String idUser, long remaining) {
-        final Long cycle = cycleDurationSeconds.get(idUser);
-        return cycle != null && remaining <= engine.freezeSecondsFor(cycle);
+    private static Map<String, Long> secondsOf(Map<String, UserClock> clocks, Function<UserClock, Long> seconds) {
+        return clocks.entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> seconds.apply(entry.getValue())));
     }
 
     // ==========================================================================
@@ -152,48 +169,49 @@ public class UpdateService {
     // ==========================================================================
     // CYCLE DE VIE DU MOTEUR
     // ==========================================================================
-    public synchronized void start() {
+    /**
+     * Démarre le moteur et lui confie chaque compte actif, avec ses domaines. Sans effet s'il tourne déjà.
+     *
+     * <p>Une base muette n'empêche ni le moteur ni le serveur de démarrer : les comptes manquants sont relus
+     * chaque minute.
+     */
+    public synchronized void startForEnabledUsers() {
         if (scheduler != null && !scheduler.isShutdown()) return;
 
-        this.cycleDurationSeconds.clear();
-        this.timeRemaining.clear();
-
-        for (String idUser : updateAndGetListUserEnable()) {
-            try {
-                Setting globalSetting = getConfigurationSetting(idUser);
-                long delay = (long) globalSetting.getUpdateFrequency().getDelay();
-                this.cycleDurationSeconds.put(idUser, delay);
-                this.timeRemaining.put(idUser, delay);
-            } catch (RuntimeException e) {
-                // réglages illisibles : cet utilisateur attend, les autres démarrent
-                LogAPI.error(CHANNEL, "réglages de " + idUser + " illisibles, horloge non démarrée", e);
-            }
-        }
+        clocks.clear();
+        followEnabledAccounts();
 
         generation.incrementAndGet();
         cycleInFlight = new AtomicBoolean();
         stopRequested = false;
-        scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "DDNS-Clock-Core");
-            t.setDaemon(true);
-            return t;
-        });
+        scheduler = newScheduler.get();
 
         changeStatus(SyncState.IDLE);
         scheduler.scheduleAtFixedRate(this::handleClockTick, 0, 1, TimeUnit.SECONDS);
     }
 
-    /** Démarre le moteur et lui confie les domaines de chaque utilisateur actif. */
-    public synchronized void startForEnabledUsers() {
-        start();
-        for (String idUser : updateAndGetListUserEnable()) {
-            try {
-                refreshDomains(idUser);
-            } catch (RuntimeException e) {
-                // un utilisateur illisible ne doit empêcher ni le démarrage du moteur ni celui du serveur
-                LogAPI.error(CHANNEL, "domaines de " + idUser + " non chargés", e);
+    /**
+     * Rattache au moteur les comptes actifs qu'il ne suit pas encore. Un compte illisible n'arrête pas les
+     * autres ; il restait hors du moteur jusqu'au redémarrage, sans que rien ne le montre.
+     */
+    private synchronized void followEnabledAccounts() {
+        boolean complete = true;
+        try {
+            for (String idUser : updateAndGetListUserEnable()) {
+                if (clocks.containsKey(idUser)) continue;
+                try {
+                    refreshDomains(idUser);
+                    clocks.put(idUser, UserClock.joining(getConfigurationSetting(idUser)));
+                } catch (RuntimeException e) {
+                    complete = false;
+                    LogAPI.error(CHANNEL, "compte " + idUser + " illisible, nouvel essai dans une minute", e);
+                }
             }
+        } catch (RuntimeException e) {
+            complete = false;
+            LogAPI.error(CHANNEL, "comptes à suivre illisibles, nouvel essai dans une minute", e);
         }
+        reloadIn = complete ? 0 : RELOAD_SECONDS;
     }
 
     /**
@@ -222,23 +240,18 @@ public class UpdateService {
             final AtomicBoolean inFlight = cycleInFlight;
             if (inFlight.get()) return;
 
-            final DdnsEngineSetting engine = engineSetting();
-            boolean anyFrozen = false;
-            List<String> usersToSync = new ArrayList<>();
+            if (reloadIn > 0 && --reloadIn == 0) followEnabledAccounts();
 
-            for (Map.Entry<String, Long> entry : timeRemaining.entrySet()) {
-                String idUser = entry.getKey();
-                long newTime = entry.getValue() - 1;
-
-                timeRemaining.put(idUser, newTime);
-
-                if (isFrozen(engine, idUser, newTime)) anyFrozen = true;
-                if (newTime == engine.preparingSeconds()) changeStatus(SyncState.PREPARING);
-                if (newTime <= 0) usersToSync.add(idUser);
+            final int preparing = engineSetting().preparingSeconds();
+            final List<String> usersToSync = new ArrayList<>();
+            for (String idUser : clocks.keySet()) {
+                // un compte retiré entre-temps ne revient pas
+                final UserClock clock = clocks.computeIfPresent(idUser, (id, current) -> current.tick());
+                if (clock == null) continue;
+                if (clock.remaining() == preparing) changeStatus(SyncState.PREPARING);
+                if (clock.remaining() <= 0) usersToSync.add(idUser);
             }
-
-            final Countdown snapshot = new Countdown(new ConcurrentHashMap<>(timeRemaining), new ConcurrentHashMap<>(cycleDurationSeconds), anyFrozen);
-            notifyListeners(l -> l.onCountdownTick(snapshot));
+            refreshUiCountdown();
 
             if (!usersToSync.isEmpty() && inFlight.compareAndSet(false, true)) {
                 submitCycle(usersToSync, inFlight);
@@ -266,6 +279,10 @@ public class UpdateService {
      * {@code IDLE}, et l'horloge, qui ignore tout tick pendant un cycle, restait bloquée jusqu'au
      * redémarrage, sans une ligne de journal. Chaque utilisateur et chaque configuration sont isolés ;
      * la sortie du cycle est garantie par {@code finally}.
+     *
+     * <p>Un compte dont la mise à jour a buté sur une panne passagère, ou que la base n'a pas laissé lire,
+     * est repris plus tôt que sa fréquence. Une liste illisible des comptes actifs passait pour vide : le
+     * moteur les oubliait tous et n'en disait rien.
      */
     private void executeDNSSyncCycle(List<String> usersToSync, long cycleGeneration, AtomicBoolean inFlight) {
         final BooleanSupplier cancelled = () -> stopRequested || generation.get() != cycleGeneration;
@@ -275,19 +292,19 @@ public class UpdateService {
         }
 
         changeStatus(SyncState.RUNNING);
+        final Set<String> toRetry = new HashSet<>(usersToSync);
         try {
             notifyListeners(UpdateServiceListener::onCycleStarted);
 
             // Nettoyage automatique des expirés (6 mois)
-            final ArrayList<String> currentlyEnabledUsers = updateAndGetListUserEnable();
-            this.timeRemaining.keySet().retainAll(currentlyEnabledUsers);
-            this.cycleDurationSeconds.keySet().retainAll(currentlyEnabledUsers);
+            final List<String> currentlyEnabledUsers = updateAndGetListUserEnable();
+            clocks.keySet().retainAll(currentlyEnabledUsers);
 
             for (String idUser : usersToSync) {
                 if (cancelled.getAsBoolean()) break;
                 if (!currentlyEnabledUsers.contains(idUser)) continue;
                 try {
-                    syncUser(idUser, cancelled);
+                    if (!syncUser(idUser, cancelled)) toRetry.remove(idUser);
                 } catch (RuntimeException e) {
                     LogAPI.error(CHANNEL, "cycle DDNS : utilisateur " + idUser + " en échec", e);
                 }
@@ -298,8 +315,7 @@ public class UpdateService {
             inFlight.set(false);
             if (!cancelled.getAsBoolean()) {
                 for (String idUser : usersToSync) {
-                    final Long cycle = cycleDurationSeconds.get(idUser);
-                    if (cycle != null) timeRemaining.put(idUser, cycle);
+                    clocks.computeIfPresent(idUser, (id, clock) -> clock.afterUpdate(toRetry.contains(id)));
                 }
                 changeStatus(SyncState.IDLE);
                 notifyListeners(UpdateServiceListener::onCycleFinished);
@@ -307,29 +323,33 @@ public class UpdateService {
         }
     }
 
-    private void syncUser(String idUser, BooleanSupplier cancelled) {
+    /** @return vrai si une panne passagère a empêché une partie de la mise à jour */
+    private boolean syncUser(String idUser, BooleanSupplier cancelled) {
         final List<String> userDomains = activeDomainsPerUser.get(idUser);
-        if (userDomains == null || userDomains.isEmpty()) return;
+        if (userDomains == null || userDomains.isEmpty()) return false;
 
         final Setting configurationSetting = getConfigurationSetting(idUser);
-        final ServiceUtil lookup = new ServiceUtil();
-        final String ipV4 = lookup.fetchPublicIp(idUser, true);
-        final String ipV6 = lookup.fetchPublicIp(idUser, false);
+        final String ipV4 = ServiceUtil.publicAddress.apply(idUser, true);
+        final String ipV6 = ServiceUtil.publicAddress.apply(idUser, false);
 
+        boolean retry = false;
         for (String idConf : userDomains) {
-            if (cancelled.getAsBoolean()) return;
+            if (cancelled.getAsBoolean()) return retry;
             try {
-                syncConfiguration(idUser, idConf, configurationSetting, ipV4, ipV6, cancelled);
+                retry |= syncConfiguration(idUser, idConf, configurationSetting, ipV4, ipV6, cancelled);
             } catch (RuntimeException e) {
+                retry = true;
                 LogAPI.error(CHANNEL, "cycle DDNS : configuration " + idConf + " de " + idUser + " en échec", e);
             }
         }
+        return retry;
     }
 
-    private void syncConfiguration(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {
-        if (!domainsInProgress.add(idConf)) return;
+    /** @return vrai s'il faut y revenir bientôt : une panne passagère, ou un domaine occupé par une autre écriture */
+    private boolean syncConfiguration(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {
+        if (!domainsInProgress.add(idConf)) return true;
         try {
-            syncEntries(idUser, idConf, setting, ipV4, ipV6, cancelled);
+            return syncEntries(idUser, idConf, setting, ipV4, ipV6, cancelled);
         } finally {
             finishDomain(idConf);
         }
@@ -341,19 +361,21 @@ public class UpdateService {
         AlertService.domainFinished(idConf);
     }
 
-    private void syncEntries(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {
+    private boolean syncEntries(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {
         final String idRegisterNormalised = RegisterService.getIdRegister(idUser, idConf);
-        if (idRegisterNormalised == null) return; // configuration retirée depuis le chargement des domaines
+        if (idRegisterNormalised == null) return false; // configuration retirée depuis le chargement des domaines
 
         final RegisterNormalised normalised = RegisterNormalised.fromIdRegister(idRegisterNormalised);
         final DnsList dnsList = DnsConfigurationService.getAllConfigurationDNS(idUser, idConf);
-        if (dnsList == null || dnsList.getDnsList().isEmpty()) return;
+        if (dnsList == null || dnsList.getDnsList().isEmpty()) return false;
 
+        boolean retry = false;
         for (DnsEntry dnsItem : dnsList.getDnsList()) {
-            if (cancelled.getAsBoolean()) return;
-            InstantUpdate.syncEntry(dnsItem, normalised, setting, idUser, idConf, ipV4, ipV6,
+            if (cancelled.getAsBoolean()) return retry;
+            retry |= InstantUpdate.syncEntry(dnsItem, normalised, setting, idUser, idConf, ipV4, ipV6,
                     changed -> notifyListeners(l -> l.onItemProcessed(idConf, changed)));
         }
+        return retry;
     }
 
     /**
@@ -370,8 +392,8 @@ public class UpdateService {
                 if (!UserServiceStatus.userEnabled.equals(ServiceUserService.getUserStatus(idUser))) return;
                 final Setting setting = getConfigurationSetting(idUser);
                 if (!setting.isFirstRunRunning()) return;
-                final ServiceUtil lookup = new ServiceUtil();
-                syncConfiguration(idUser, idConf, setting, lookup.fetchPublicIp(idUser, true), lookup.fetchPublicIp(idUser, false), () -> false);
+                syncConfiguration(idUser, idConf, setting, ServiceUtil.publicAddress.apply(idUser, true),
+                        ServiceUtil.publicAddress.apply(idUser, false), () -> false);
             } catch (RuntimeException e) {
                 LogAPI.error(CHANNEL, "mise à jour immédiate de " + idConf + " en échec", e);
             }
@@ -387,9 +409,8 @@ public class UpdateService {
         if (!domainsInProgress.add(idConf)) return DomainUpdate.ALREADY_RUNNING;
         Thread.ofVirtual().name("dns-on-demand-" + idConf).start(() -> {
             try {
-                final ServiceUtil lookup = new ServiceUtil();
-                syncEntries(idUser, idConf, getConfigurationSetting(idUser),
-                        lookup.fetchPublicIp(idUser, true), lookup.fetchPublicIp(idUser, false), () -> false);
+                syncEntries(idUser, idConf, getConfigurationSetting(idUser), ServiceUtil.publicAddress.apply(idUser, true),
+                        ServiceUtil.publicAddress.apply(idUser, false), () -> false);
             } catch (RuntimeException e) {
                 LogAPI.error(CHANNEL, "mise à jour demandée de " + idConf + " en échec", e);
             } finally {
@@ -418,14 +439,11 @@ public class UpdateService {
         final AtomicBoolean inFlight = cycleInFlight;
         if (scheduler == null || scheduler.isShutdown() || !inFlight.compareAndSet(false, true)) return;
 
-        List<String> allActiveUsers = new ArrayList<>(timeRemaining.keySet());
-        for (String idUser : allActiveUsers) {
-            timeRemaining.put(idUser, 0L);
-        }
+        clocks.replaceAll((idUser, clock) -> clock.dueNow());
 
         refreshUiCountdown();
         changeStatus(SyncState.PREPARING);
-        submitCycle(allActiveUsers, inFlight);
+        submitCycle(List.copyOf(clocks.keySet()), inFlight);
     }
 
 
@@ -442,14 +460,9 @@ public class UpdateService {
         return this.currentStatus;
     }
 
-    /** Secondes restantes avant le prochain cycle, par utilisateur suivi. */
-    public Map<String, Long> remainingSeconds() {
-        return Map.copyOf(this.timeRemaining);
-    }
-
-    /** Durée du cycle, par utilisateur suivi. */
+    /** Le temps entre deux mises à jour, par compte suivi : sa fréquence, même pendant une attente plus courte. */
     public Map<String, Long> cycleSeconds() {
-        return Map.copyOf(this.cycleDurationSeconds);
+        return secondsOf(Map.copyOf(clocks), UserClock::cycle);
     }
 
     /** Les seuils de l'horloge, section {@code ddnsEngine} : relus à chaque seconde, donc modifiables à chaud. */
@@ -458,21 +471,9 @@ public class UpdateService {
     }
 
     public synchronized void updateDelay(String idUser, long newDelayInSeconds) {
-        if (newDelayInSeconds <= 0 || idUser == null || !cycleDurationSeconds.containsKey(idUser)) return;
-
-        long oldDelay = this.cycleDurationSeconds.get(idUser);
-        this.cycleDurationSeconds.put(idUser, newDelayInSeconds);
-
-        long currentTime = this.timeRemaining.get(idUser);
-
-        if (this.currentStatus == SyncState.IDLE || this.currentStatus == SyncState.PREPARING) {
-            if (currentTime > newDelayInSeconds) {
-                this.timeRemaining.put(idUser, newDelayInSeconds);
-            } else {
-                double ratio = (double) currentTime / oldDelay;
-                this.timeRemaining.put(idUser, Math.max(1, Math.round(newDelayInSeconds * ratio)));
-            }
-        }
+        if (newDelayInSeconds <= 0 || idUser == null) return;
+        final boolean counting = currentStatus == SyncState.IDLE || currentStatus == SyncState.PREPARING;
+        clocks.computeIfPresent(idUser, (id, clock) -> counting ? clock.rescaledTo(newDelayInSeconds) : clock.withCycle(newDelayInSeconds));
         refreshUiCountdown();
     }
 }

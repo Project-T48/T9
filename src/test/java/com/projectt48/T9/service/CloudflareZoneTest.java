@@ -68,6 +68,17 @@ class CloudflareZoneTest {
     }
 
     @Test
+    void aNameSharedWithAnotherServerIsNotProposed() {
+        zone.addAll(List.of("A www.exemple.test " + HOME, "A www.exemple.test " + ELSEWHERE,
+                "A both.exemple.test " + HOME, "AAAA both.exemple.test 2001:db8::1"));
+        HistoryService.addressSeen(true, HOME);
+
+        assertEquals(List.of("www.exemple.test false", "both.exemple.test true"),
+                cloudflare.read(USER, "zone1", TOKEN).records().getDnsList().stream()
+                        .map(entry -> entry.getSubDomainName() + " " + entry.isDomainVerified()).toList());
+    }
+
+    @Test
     void aZoneIsAddedOnceWithTheChoicesMade() {
         zone.addAll(List.of("A www.exemple.test " + HOME, "A mail.exemple.test " + ELSEWHERE));
         final Zone read = cloudflare.read(USER, "zone1", TOKEN);
@@ -148,6 +159,41 @@ class CloudflareZoneTest {
         assertEquals(List.of("PATCH " + NEW_HOME), writes);
         assertEquals(List.of(new RecordType("A", NEW_HOME)), entry(idConf, "www.exemple.test").getRecordTypeList());
         assertEquals(List.of("www.exemple.test SYNCED A → " + NEW_HOME), history());
+    }
+
+    @Test
+    void inASharedNameOnlyTheAddressOfThisMachineChanges() {
+        zone.addAll(List.of("A www.exemple.test " + ELSEWHERE, "A www.exemple.test " + HOME));
+        final String idConf = added();
+        HistoryService.addressSeen(true, HOME);
+        HistoryService.addressSeen(true, NEW_HOME);
+
+        update(idConf, "www.exemple.test");
+        update(idConf, "www.exemple.test");
+
+        assertEquals(List.of("PATCH " + NEW_HOME), writes);
+        assertEquals(List.of(new RecordType("A", ELSEWHERE), new RecordType("A", NEW_HOME)), entry(idConf, "www.exemple.test").getRecordTypeList());
+        assertEquals(SyncState.SYNCED, entry(idConf, "www.exemple.test").getInternalData().getSyncState());
+    }
+
+    @Test
+    void aSharedNameWhoseAddressesAreAllUnknownIsLeftAlone() {
+        zone.addAll(List.of("A www.exemple.test " + ELSEWHERE, "A www.exemple.test " + HOME));
+        final String idConf = added();
+        HistoryService.addressSeen(true, NEW_HOME);
+
+        update(idConf, "www.exemple.test");
+
+        assertEquals(List.of(), writes);
+        final DnsEntry www = entry(idConf, "www.exemple.test");
+        assertEquals(SyncState.ERROR, www.getInternalData().getSyncState());
+        assertTrue(www.getInternalData().getLastError().contains("Mettez " + NEW_HOME), www.getInternalData().getLastError());
+
+        zone.set(1, "A www.exemple.test " + NEW_HOME);
+        update(idConf, "www.exemple.test");
+
+        assertEquals(List.of(), writes, "l'adresse posée à la main suffit");
+        assertEquals(SyncState.SYNCED, entry(idConf, "www.exemple.test").getInternalData().getSyncState());
     }
 
     @Test

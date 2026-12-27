@@ -5,6 +5,7 @@ import com.projectt48.T9.functions.IdUtil;
 import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.records.DnsUpdateResult;
 import com.projectt48.T9.records.PublicAddress;
+import com.projectt48.T9.records.RecordType;
 import com.projectt48.T9.records.ZoneChanges;
 
 import com.projectt48.T9.enums.RegisterNormalised;
@@ -47,7 +48,8 @@ public class CloudflareConfigService implements ConfigurationService<CloudflareC
     /**
      * Lit une zone pour la proposer : vérifie les identifiants, refuse une zone déjà enregistrée. Seules les
      * entrées qui mènent à une adresse que cette machine a déjà eue sont proposées au suivi : les autres
-     * mènent peut-être ailleurs, et T9 remplacerait leur adresse.
+     * mènent peut-être ailleurs, et T9 remplacerait leur adresse. Un nom partagé avec un autre serveur
+     * n'est pas proposé non plus : c'est à la personne de le choisir.
      */
     public Zone read(@NotNull String idUser, @NotNull String zoneId, @NotNull String token) {
         final CloudflareConf conf = new CloudflareConf();
@@ -63,13 +65,18 @@ public class CloudflareConfigService implements ConfigurationService<CloudflareC
             final DnsList records = zoneRecords(idUser, conf);
             final List<PublicAddress> ours = HistoryService.addresses();
             for (DnsEntry entry : records.getDnsList()) {
-                entry.setDomainVerified(entry.getRecordTypeList().stream().anyMatch(record -> ours.stream()
+                entry.setDomainVerified(!isShared(entry) && entry.getRecordTypeList().stream().anyMatch(record -> ours.stream()
                         .anyMatch(address -> CloudflareHttpClient.sameAddress(address.address(), record.recordValue()))));
             }
             return new Zone(Outcome.READ, conf, records);
         } catch (Exception e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
+    }
+
+    /** Le nom a plusieurs adresses du même type, donc plusieurs serveurs. */
+    private static boolean isShared(DnsEntry entry) {
+        return entry.getRecordTypeList().stream().map(RecordType::recordRef).distinct().count() < entry.getRecordTypeList().size();
     }
 
     /** Enregistre une zone lue, avec les choix faits sur ses entrées. Une zone enregistrée entre-temps est refusée. */

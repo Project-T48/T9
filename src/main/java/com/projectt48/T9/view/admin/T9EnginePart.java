@@ -31,6 +31,7 @@ import com.vaadin.flow.component.textfield.IntegerField;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -122,8 +123,9 @@ public final class T9EnginePart extends Composite<VerticalLayout> implements Upd
 
     @Override
     public void onCountdownTick(Countdown snapshot) {
+        final Map<String, Long> cycles = getInstanceUpdateService().cycleSeconds();
         final Set<Clock> clocks = snapshot.remainingSeconds().entrySet().stream()
-                .map(entry -> new Clock(entry.getKey(), entry.getValue(), snapshot.totalSeconds().getOrDefault(entry.getKey(), 0L)))
+                .map(entry -> new Clock(entry.getKey(), entry.getValue(), cycles.getOrDefault(entry.getKey(), 0L)))
                 .collect(Collectors.toSet());
         follow(() -> {
             // remplacer toutes les lignes ramènerait à la première page, chaque seconde

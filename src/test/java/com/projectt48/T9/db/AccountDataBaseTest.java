@@ -7,6 +7,7 @@ import com.projectt48.T9.enums.IpSupport;
 import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.Register;
+import com.projectt48.T9.model.Setting;
 import com.projectt48.T9.records.EntryChange;
 import com.projectt48.T9.service.UpdateService;
 import com.projectt48.T9.service.UserLifecycleService;
@@ -97,8 +98,8 @@ class AccountDataBaseTest {
     @Test
     void theEngineForgetsTheAccount() throws SQLException {
         final UpdateService engine = UpdateService.getInstanceUpdateService();
-        engine.startUserClock(ALICE, 60);
-        engine.startUserClock(BOB, 60);
+        engine.startUserClock(ALICE, new Setting());
+        engine.startUserClock(BOB, new Setting());
 
         UserLifecycleService.eraseUser(ALICE);
 

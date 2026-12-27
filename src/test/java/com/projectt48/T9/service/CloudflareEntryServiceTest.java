@@ -32,20 +32,20 @@ class CloudflareEntryServiceTest {
     private static final String V6 = "2001:db8::5";
 
     private final CloudflareConfigService service = new CloudflareConfigService();
-    private final BiFunction<String, Boolean, String> realLookup = CloudflareEntryService.publicAddress;
+    private final BiFunction<String, Boolean, String> realLookup = ServiceUtil.publicAddress;
     private FakeCloudflare cloudflare;
 
     @BeforeEach
     void anActiveAccountAndAKnownAddress() throws Exception {
         cloudflare = new FakeCloudflare(USER, OTHER);
-        CloudflareEntryService.publicAddress = (idUser, ipv4) -> ipv4 ? V4 : V6;
+        ServiceUtil.publicAddress = (idUser, ipv4) -> ipv4 ? V4 : V6;
         ServiceUserService.removeManualDisable(USER);
         ServiceUserService.removeManualDisable(OTHER);
     }
 
     @AfterEach
     void backToTheRealWorld() {
-        CloudflareEntryService.publicAddress = realLookup;
+        ServiceUtil.publicAddress = realLookup;
         cloudflare.close();
     }
 
@@ -93,7 +93,7 @@ class CloudflareEntryServiceTest {
     @Test
     void aMissingAddressCreatesNothing() {
         final String idConf = added();
-        CloudflareEntryService.publicAddress = (idUser, ipv4) -> ipv4 ? V4 : null;
+        ServiceUtil.publicAddress = (idUser, ipv4) -> ipv4 ? V4 : null;
 
         assertEquals(new Result(Outcome.NO_ADDRESS, "vpn.exemple.test", "IPv6"), create(idConf, "vpn", IpSupport.IPV4_AND_IPV6));
 

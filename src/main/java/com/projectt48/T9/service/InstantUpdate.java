@@ -34,8 +34,9 @@ public final class InstantUpdate {
      * </ul>
      *
      * @param onChange prévenu à chaque changement d'état de l'entrée — les écrans qui suivent le moteur
+     * @return vrai si une panne passagère a empêché la mise à jour : un nouvel essai a un sens
      */
-    public static void syncEntry(DnsEntry entry, RegisterNormalised normalised, Setting setting, String idUser, String idConf,
+    public static boolean syncEntry(DnsEntry entry, RegisterNormalised normalised, Setting setting, String idUser, String idConf,
                                  String ipV4, String ipV6, Consumer<DnsEntry> onChange) {
         if (!entry.isDomainVerified()) {
             if (entry.getInternalData().getSyncState() != SyncState.SKIPPED) {
@@ -44,7 +45,7 @@ public final class InstantUpdate {
                 DnsConfigurationService.saveState(idUser, idConf, entry);
                 onChange.accept(entry);
             }
-            return;
+            return false;
         }
 
         final SyncState before = entry.getInternalData().getSyncState();
@@ -56,7 +57,8 @@ public final class InstantUpdate {
         try {
             result = callRegistrarAPI(entry, normalised, setting, idUser, idConf, ipV4, ipV6);
         } catch (Exception e) {
-            result = DnsUpdateResult.failed(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            // réseau coupé, réponse illisible, base occupée : rien ici n'est un refus du registrar
+            result = DnsUpdateResult.failed(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(), true);
         }
 
         if (result.succeeded()) {
@@ -76,6 +78,7 @@ public final class InstantUpdate {
         }
         AlertService.entryChanged(idConf, entry, before, result.detail());
         onChange.accept(entry);
+        return result.passing();
     }
 
     /** Ce que l'historique garde : une adresse posée, une panne qui commence ou qui finit. Pas chaque cycle. */

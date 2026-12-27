@@ -34,6 +34,8 @@ final class FakeCloudflare implements AutoCloseable {
     final List<String> writes = new ArrayList<>();
     /** Les écritures à refuser, reconnues à leur texte dans {@link #writes}, où elles n'entrent pas. */
     Predicate<String> refused = write -> false;
+    /** Le code que toute demande reçoit pendant une panne ; 0 sinon. */
+    int outage;
 
     private final HttpServer server;
 
@@ -63,7 +65,9 @@ final class FakeCloudflare implements AutoCloseable {
         final String query = exchange.getRequestURI().getQuery();
         JSONObject answer = new JSONObject();
         int status = 200;
-        if (!("Bearer " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+        if (outage != 0) {
+            status = outage;
+        } else if (!("Bearer " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
             status = 403;
         } else if (path.endsWith("/zone1")) {
             answer.put("result", new JSONObject().put("name", "exemple.test"));
@@ -103,7 +107,7 @@ final class FakeCloudflare implements AutoCloseable {
         if (method.equals("POST")) {
             final String line = sent.getString("type") + " " + sent.getString("name") + " " + sent.getString("content")
                     + " " + sent.getInt("ttl") + " " + sent.getBoolean("proxied");
-            if (refused.test("POST " + line)) return null;
+            if (refused.test("POST " + line) || exists(line)) return null;
             zone.add(line);
             return "POST " + line;
         }
@@ -113,8 +117,16 @@ final class FakeCloudflare implements AutoCloseable {
                 : record.getString("type") + " " + sent.getInt("ttl") + " " + sent.getBoolean("proxied"));
         if (refused.test(write)) return null;
         sent.keySet().forEach(key -> record.put(key, sent.get(key)));
-        zone.set(index, record.getString("type") + " " + record.getString("name") + " " + record.getString("content")
-                + " " + record.getInt("ttl") + " " + record.getBoolean("proxied"));
+        final String line = record.getString("type") + " " + record.getString("name") + " " + record.getString("content")
+                + " " + record.getInt("ttl") + " " + record.getBoolean("proxied");
+        if (sent.has("content") && exists(line)) return null;
+        zone.set(index, line);
         return write;
+    }
+
+    /** Cloudflare refuse deux enregistrements du même type, du même nom et de la même adresse. */
+    private boolean exists(String line) {
+        final List<String> wanted = List.of(line.split(" ")).subList(0, 3);
+        return zone.stream().anyMatch(present -> List.of(present.split(" ")).subList(0, 3).equals(wanted));
     }
 }

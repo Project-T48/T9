@@ -50,6 +50,9 @@ public class ServiceUserDataBase {
 
     /**
      * Pure Lecture : Retourne les utilisateurs filtrés par un statut précis.
+     *
+     * @throws IllegalStateException si la lecture échoue — jamais une liste vide à la place : le moteur y
+     *                               lisait qu'il n'avait plus personne à suivre
      */
     public HashMap<String, Long> loadAllUserByStatus(UserServiceStatus serviceStatus) {
         HashMap<String, Long> map = new HashMap<>();
@@ -63,7 +66,7 @@ public class ServiceUserDataBase {
                 }
             }
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "utilisateurs du service : opération en échec", e);
+            throw new IllegalStateException("utilisateurs du service illisibles : " + e.getMessage(), e);
         }
         return map;
     }

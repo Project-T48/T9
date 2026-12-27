@@ -13,6 +13,7 @@ import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.CloudflareConf;
 import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.records.DnsUpdateResult;
+import com.projectt48.T9.records.PublicAddress;
 import com.projectt48.T9.records.RecordType;
 import jakarta.annotation.Nonnull;
 import org.jetbrains.annotations.NotNull;
@@ -41,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 public class CloudflareHttpClient {
 
@@ -210,6 +212,10 @@ public class CloudflareHttpClient {
      * maintenir sont des échecs. Un nom absent de la zone, ou qui n'y a plus aucun enregistrement du type
      * suivi — remplacé par un CNAME, par exemple —, est une désynchronisation : rien n'y est à jour, et
      * l'entrée passait pour l'être.
+     *
+     * <p>Quand un nom a plusieurs adresses du même type — un serveur par adresse —, une seule est à cette
+     * machine ({@link #ours}). Elles étaient toutes remplacées : celle de l'autre serveur était perdue, et
+     * Cloudflare refusait ensuite le doublon à chaque cycle.
      */
     public DnsUpdateResult update(DnsEntry info, CloudflareConf cloudflareConf, boolean createEntry, String ipA, String ipAAAA) throws Exception {
         final String token = cloudflareConf.getTokenAuth();
@@ -218,7 +224,8 @@ public class CloudflareHttpClient {
         final String dataVerify = sendRequest(recordsUrl + "?name=" + URLEncoder.encode(info.getSubDomainName(), StandardCharsets.UTF_8),
                 token, "GET", null, REQUEST_TIMEOUT_MS);
         if (dataVerify.matches("\\d+")) {
-            return DnsUpdateResult.failed("recherche de " + info.getSubDomainName() + " refusée : HTTP " + dataVerify);
+            return DnsUpdateResult.failed("recherche de " + info.getSubDomainName() + " refusée : HTTP " + dataVerify,
+                    isPassing(Integer.parseInt(dataVerify)));
         }
 
         final JSONObject result = new JSONObject(dataVerify);
@@ -236,9 +243,9 @@ public class CloudflareHttpClient {
         // un enregistrement ajouté sans proxy à côté d'un autre qui en a un dévoilerait l'adresse cachée
         boolean proxied = info.isProxied();
         final List<String> done = new ArrayList<>();
-        final List<String> errors = new ArrayList<>();
+        final Problems problems = new Problems();
+        final Map<String, List<JSONObject>> addressesByType = new LinkedHashMap<>();
 
-        // Boucle d'écriture / Mise à jour des entrées existantes
         for (int i = 0; i < array.length(); i++) {
             final JSONObject jsonRecord = array.optJSONObject(i);
             if (jsonRecord == null || jsonRecord.isNull("id") || jsonRecord.isNull("content") || jsonRecord.isNull("type")) continue;
@@ -251,42 +258,76 @@ public class CloudflareHttpClient {
             if (!isA && !isAAAA) continue;
             if (jsonRecord.has("proxied")) proxied = jsonRecord.optBoolean("proxied");
 
-            final String remoteIp = jsonRecord.getString("content");
-            final String targetIp = isA ? ipA : ipAAAA;
-            String kept = remoteIp;
-            if (supports(ipSupport, isA ? IpSupport.IPV4 : IpSupport.IPV6)) {
-                followedFound = true;
-                if (targetIp == null || targetIp.isEmpty()) {
-                    errors.add(remoteType + " : adresse " + (isA ? "IPv4" : "IPv6") + " publique introuvable");
-                } else if (!sameAddress(targetIp, remoteIp)) {
-                    final JSONObject payload = new JSONObject();
-                    payload.put("content", targetIp);
-                    final String resultUpdate = sendRequest(recordsUrl + "/" + jsonRecord.getString("id"), token, "PATCH", payload.toString(), REQUEST_TIMEOUT_MS);
-                    if (resultUpdate.matches("\\d+")) {
-                        errors.add(remoteType + " : mise à jour refusée, HTTP " + resultUpdate);
-                    } else {
-                        done.add(remoteType + " → " + targetIp);
-                        kept = targetIp;
-                    }
-                }
-            }
-            records.add(new RecordType(remoteType, kept));
+            addressesByType.computeIfAbsent(remoteType, type -> new ArrayList<>()).add(jsonRecord);
         }
+
+        for (Map.Entry<String, List<JSONObject>> family : addressesByType.entrySet()) {
+            final String type = family.getKey();
+            final boolean isA = "A".equals(type);
+            if (!supports(ipSupport, isA ? IpSupport.IPV4 : IpSupport.IPV6)) continue;
+            followedFound = true;
+            final String targetIp = isA ? ipA : ipAAAA;
+            if (targetIp == null || targetIp.isEmpty()) {
+                problems.add(type + " : adresse " + (isA ? "IPv4" : "IPv6") + " publique introuvable", true);
+                continue;
+            }
+            final Optional<JSONObject> ours = ours(family.getValue(), targetIp);
+            if (ours.isEmpty()) {
+                problems.add(type + " : ce nom a " + family.getValue().size() + " adresses, et aucune n'est connue comme celle de cette machine. "
+                        + "Mettez " + targetIp + " dans la sienne chez Cloudflare : T9 la suivra ensuite sans toucher aux autres", false);
+                continue;
+            }
+            final JSONObject record = ours.get();
+            if (sameAddress(targetIp, record.getString("content"))) continue;
+            final Optional<Refusal> refusal = refusal(exchange(recordsUrl + "/" + record.getString("id"), token, "PATCH",
+                    new JSONObject().put("content", targetIp).toString(), REQUEST_TIMEOUT_MS));
+            if (refusal.isPresent()) {
+                problems.add(type + " : mise à jour refusée, " + refusal.get().reason(), refusal.get().passing());
+            } else {
+                done.add(type + " → " + targetIp);
+                record.put("content", targetIp);
+            }
+        }
+        addressesByType.forEach((type, sameType) -> sameType.forEach(record -> records.add(new RecordType(type, record.getString("content")))));
 
         // Section de création d'entrées manquantes si activé
         if (createEntry) {
-            createMissing(existingTypes, "AAAA", ipAAAA, ipSupport, IpSupport.IPV6, info, proxied, cloudflareConf, records, done, errors);
-            createMissing(existingTypes, "A", ipA, ipSupport, IpSupport.IPV4, info, proxied, cloudflareConf, records, done, errors);
+            createMissing(existingTypes, "AAAA", ipAAAA, ipSupport, IpSupport.IPV6, info, proxied, cloudflareConf, records, done, problems);
+            createMissing(existingTypes, "A", ipA, ipSupport, IpSupport.IPV4, info, proxied, cloudflareConf, records, done, problems);
         }
 
         final List<RecordType> now = List.copyOf(records);
-        if (!errors.isEmpty()) {
-            return DnsUpdateResult.failed(String.join(" ; ", errors) + (done.isEmpty() ? "" : " (" + String.join(", ", done) + ")"),
-                    now, !done.isEmpty());
+        if (!problems.reasons.isEmpty()) {
+            return DnsUpdateResult.failed(String.join(" ; ", problems.reasons) + (done.isEmpty() ? "" : " (" + String.join(", ", done) + ")"),
+                    now, !done.isEmpty(), problems.passing);
         }
         if (!done.isEmpty()) return DnsUpdateResult.updated(String.join(", ", done), now);
         return followedFound ? DnsUpdateResult.unchanged(now)
                 : DnsUpdateResult.desynchronized(info.getSubDomainName() + " n'a plus d'enregistrement du type suivi chez Cloudflare : recréez l'entrée ou retirez-la du suivi");
+    }
+
+    /** Ce qui a empêché une partie d'une mise à jour, et si l'une de ces raisons peut finir d'elle-même. */
+    private static final class Problems {
+        private final List<String> reasons = new ArrayList<>();
+        private boolean passing;
+
+        private void add(String reason, boolean passing) {
+            reasons.add(reason);
+            this.passing |= passing;
+        }
+    }
+
+    /**
+     * L'enregistrement de cette machine parmi ceux d'un nom et d'un type : le seul, celui qui a déjà la bonne
+     * adresse, ou celui qui porte la plus récente des adresses que la machine a eues.
+     *
+     * @return vide si rien ne dit lequel est le sien ; les autres mènent à d'autres serveurs
+     */
+    private static Optional<JSONObject> ours(List<JSONObject> sameType, String current) {
+        if (sameType.size() == 1) return Optional.of(sameType.getFirst());
+        return Stream.concat(Stream.of(current), HistoryService.addresses().stream().map(PublicAddress::address))
+                .flatMap(address -> sameType.stream().filter(record -> sameAddress(address, record.getString("content"))))
+                .findFirst();
     }
 
     /**
@@ -308,15 +349,15 @@ public class CloudflareHttpClient {
     // Création d'un type d'enregistrement absent (POST)
     private static void createMissing(List<String> existingTypes, String type, String ip, IpSupport currentSupport, IpSupport targetSupport,
                                       DnsEntry info, boolean proxied, CloudflareConf conf, Set<RecordType> records, List<String> done,
-                                      List<String> errors) throws Exception {
+                                      Problems problems) throws Exception {
         if (existingTypes.contains(type) || !supports(currentSupport, targetSupport)) return;
         if (ip == null || ip.isEmpty()) {
-            errors.add("création " + type + " impossible : adresse publique introuvable");
+            problems.add("création " + type + " impossible : adresse publique introuvable", true);
             return;
         }
-        final Optional<String> refusal = createRecord(conf, type, info.getSubDomainName(), ip, info.getTtl(), proxied);
+        final Optional<Refusal> refusal = createRecord(conf, type, info.getSubDomainName(), ip, info.getTtl(), proxied);
         if (refusal.isPresent()) {
-            errors.add("création " + type + " refusée : " + refusal.get());
+            problems.add("création " + type + " refusée : " + refusal.get().reason(), refusal.get().passing());
         } else {
             done.add(type + " créé → " + ip);
             records.add(new RecordType(type, ip));
@@ -329,6 +370,14 @@ public class CloudflareHttpClient {
 
     /** Un enregistrement de la zone. */
     record ZoneRecord(String id, String type, String content) {
+    }
+
+    /**
+     * Un refus de Cloudflare.
+     *
+     * @param passing Cloudflare est en panne ou débordé : la même demande peut passer plus tard
+     */
+    record Refusal(String reason, boolean passing) {
     }
 
     /** Tous les enregistrements qui portent ce nom, quel que soit leur type. */
@@ -347,7 +396,7 @@ public class CloudflareHttpClient {
     }
 
     /** @return vide si Cloudflare a créé l'enregistrement, sinon la raison de son refus */
-    static Optional<String> createRecord(CloudflareConf conf, String type, String name, String address, int ttl, boolean proxied) throws Exception {
+    static Optional<Refusal> createRecord(CloudflareConf conf, String type, String name, String address, int ttl, boolean proxied) throws Exception {
         return refusal(exchange(zoneUrl(conf) + "/dns_records", conf.getTokenAuth(), "POST", new JSONObject()
                 .put("type", type).put("name", name).put("content", address)
                 .put("ttl", cloudflareTtl(ttl, proxied)).put("proxied", proxied).toString(), REQUEST_TIMEOUT_MS));
@@ -358,13 +407,13 @@ public class CloudflareHttpClient {
      *
      * @return vide si Cloudflare a accepté, sinon la raison de son refus
      */
-    static Optional<String> changeRecord(CloudflareConf conf, String idRecord, int ttl, boolean proxied) throws Exception {
+    static Optional<Refusal> changeRecord(CloudflareConf conf, String idRecord, int ttl, boolean proxied) throws Exception {
         return refusal(exchange(zoneUrl(conf) + "/dns_records/" + idRecord, conf.getTokenAuth(), "PATCH", new JSONObject()
                 .put("ttl", cloudflareTtl(ttl, proxied)).put("proxied", proxied).toString(), REQUEST_TIMEOUT_MS));
     }
 
     /** « HTTP 400 — An identical record already exists. » : le code seul ne dit pas quoi corriger. */
-    private static Optional<String> refusal(HttpResponse<String> response) {
+    private static Optional<Refusal> refusal(HttpResponse<String> response) {
         if (response.statusCode() >= 200 && response.statusCode() < 300) return Optional.empty();
         String reason = "";
         try {
@@ -373,7 +422,12 @@ public class CloudflareHttpClient {
         } catch (JSONException notCloudflare) {
             // un relais a répondu à sa place : le code suffit
         }
-        return Optional.of("HTTP " + response.statusCode() + (reason.isBlank() ? "" : " — " + reason.substring(0, Math.min(reason.length(), 200))));
+        return Optional.of(new Refusal("HTTP " + response.statusCode() + (reason.isBlank() ? "" : " — " + reason.substring(0, Math.min(reason.length(), 200))),
+                isPassing(response.statusCode())));
+    }
+
+    private static boolean isPassing(int status) {
+        return status == 408 || status == 429 || status >= 500;
     }
 
     /**

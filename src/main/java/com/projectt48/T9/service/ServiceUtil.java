@@ -13,11 +13,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 
 import static com.projectt48.T9.service.SettingService.getConfigurationSetting;
 
 public class ServiceUtil {
+
+    /** L'adresse publique d'un compte, IPv4 ou non. Remplacée par les tests, qui n'appellent personne. */
+    static BiFunction<String, Boolean, String> publicAddress = (idUser, ipv4) -> new ServiceUtil().fetchPublicIp(idUser, ipv4);
 
     /** Quatre octets de 0 à 255 : l'ancienne expression acceptait 999.999.999.999. */
     private static final Pattern IPV4_PATTERN = Pattern.compile(

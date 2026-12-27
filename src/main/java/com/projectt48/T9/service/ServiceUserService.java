@@ -23,14 +23,12 @@ public class ServiceUserService {
 
     /**
      * Appelé par le moteur de synchronisation DNS (Horloge)
+     *
+     * @throws IllegalStateException si la base ne peut pas les donner
      */
     public static ArrayList<String> updateAndGetListUserEnable() {
         ArrayList<String> listUserEnable = new ArrayList<>();
         HashMap<String, Long> activeUsersMap = repository.loadAllUserByStatus(UserServiceStatus.userEnabled);
-
-        if (activeUsersMap == null) {
-            return listUserEnable;
-        }
 
         long currentEnMs = Instant.now().toEpochMilli();
 
@@ -112,7 +110,6 @@ public class ServiceUserService {
         final List<ServiceUser> users = new ArrayList<>();
         for (UserServiceStatus status : UserServiceStatus.values()) {
             final HashMap<String, Long> byStatus = repository.loadAllUserByStatus(status);
-            if (byStatus == null) continue;
             byStatus.forEach((idUser, expiresAt) -> users.add(new ServiceUser(idUser, status, expiresAt == null ? 0L : expiresAt)));
         }
         users.sort(Comparator.comparing(ServiceUser::idUser));

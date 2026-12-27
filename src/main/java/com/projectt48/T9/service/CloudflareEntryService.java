@@ -10,6 +10,7 @@ import com.projectt48.T9.functions.IdUtil;
 import com.projectt48.T9.model.CloudflareConf;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.records.RecordType;
+import com.projectt48.T9.service.CloudflareHttpClient.Refusal;
 import com.projectt48.T9.service.CloudflareHttpClient.ZoneRecord;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,7 +19,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import static com.projectt48.T9.service.CloudflareConfigService.REGISTRAR_TIMEOUT_MS;
@@ -63,9 +63,6 @@ public final class CloudflareEntryService {
     private interface Write {
         Result in(CloudflareConf conf) throws Exception;
     }
-
-    /** L'adresse publique d'un compte, IPv4 ou non. Remplacée par les tests, qui n'appellent personne. */
-    static BiFunction<String, Boolean, String> publicAddress = (idUser, ipv4) -> new ServiceUtil().fetchPublicIp(idUser, ipv4);
 
     private static final DnsListDataBase repository = new DnsListDataBase();
 
@@ -122,7 +119,7 @@ public final class CloudflareEntryService {
     private static Result createRecords(String idUser, CloudflareConf conf, DnsEntry entry, List<IpSupport> families) throws Exception {
         final Map<IpSupport, String> addresses = new EnumMap<>(IpSupport.class);
         for (IpSupport family : families) {
-            final String address = publicAddress.apply(idUser, family == IpSupport.IPV4);
+            final String address = ServiceUtil.publicAddress.apply(idUser, family == IpSupport.IPV4);
             if (address == null || address.isEmpty()) {
                 return new Result(Outcome.NO_ADDRESS, entry.getSubDomainName(), family == IpSupport.IPV4 ? "IPv4" : "IPv6");
             }
@@ -131,10 +128,10 @@ public final class CloudflareEntryService {
         final List<String> refusals = new ArrayList<>();
         for (Map.Entry<IpSupport, String> wanted : addresses.entrySet()) {
             final String type = type(wanted.getKey());
-            final Optional<String> refusal = CloudflareHttpClient.createRecord(conf, type, entry.getSubDomainName(),
+            final Optional<Refusal> refusal = CloudflareHttpClient.createRecord(conf, type, entry.getSubDomainName(),
                     wanted.getValue(), entry.getTtl(), entry.isProxied());
             if (refusal.isEmpty()) entry.addRecordType(new RecordType(type, wanted.getValue()));
-            else refusals.add(type + " : " + refusal.get());
+            else refusals.add(type + " : " + refusal.get().reason());
         }
         if (refusals.isEmpty()) return Result.of(Outcome.DONE, entry.getSubDomainName());
         return new Result(entry.getRecordTypeList().isEmpty() ? Outcome.REFUSED : Outcome.PARTIAL,
@@ -177,7 +174,7 @@ public final class CloudflareEntryService {
             final List<String> refusals = new ArrayList<>();
             for (ZoneRecord record : records) {
                 CloudflareHttpClient.changeRecord(conf, record.id(), ttl, proxied)
-                        .ifPresent(refusal -> refusals.add(record.type() + " : " + refusal));
+                        .ifPresent(refusal -> refusals.add(record.type() + " : " + refusal.reason()));
             }
             if (!refusals.isEmpty()) {
                 return new Result(refusals.size() == records.size() ? Outcome.REFUSED : Outcome.PARTIAL, name, String.join(" ; ", refusals));

@@ -1,6 +1,6 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
 Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, puis à la 3.5.1 avec la 1.7.0.
 
@@ -189,6 +189,17 @@ Fait en 1.7.0 (`CloudflareEntryService`).
 - **TTL et proxy valent pour toutes les adresses d'un nom.** Derrière le proxy, le TTL est automatique : Cloudflare n'en accepte pas d'autre.
 - **Un enregistrement créé par le moteur reprend le proxy de son nom.** Avant, une adresse IPv6 ajoutée sans proxy à côté d'une IPv4 derrière le proxy révélait l'adresse cachée.
 - **Ces écritures prennent le verrou du domaine** (`UpdateService.whileIdle`) : jamais en même temps qu'une mise à jour.
+
+### 10. Le rythme du moteur
+
+Fait en 1.7.2 (`UserClock`, `UpdateService`), d'après les points A1 à A3 de `REVUE-T9.md`.
+
+- **Un compte qui rejoint le moteur est mis à jour après 30 secondes**, puis à sa fréquence. L'attente durait un cycle entier, à chaque démarrage. L'option de la console « Première mise à jour sans attendre » supprime ces 30 secondes ; elle ne valait que pour l'ajout d'un domaine. Elle reste décochée d'origine : quand T9 démarre avec la machine, le réseau n'est pas toujours prêt.
+- **La fréquence par défaut est de 15 minutes**, au lieu d'une fois par jour. Décidé le 27 décembre 2026. Un compte qui a déjà enregistré ses préférences garde la sienne.
+- **Une panne passagère se retente après 1, 5, puis 15 minutes**, jamais plus tard que la fréquence du compte. `DnsUpdateResult.passing` dit si un nouvel essai a un sens : un refus net du registrar n'en a pas.
+- **Une base illisible ne fait oublier aucun compte** : la lecture lève, et le moteur recommence une minute après.
+- **Un nom à plusieurs adresses est partagé entre plusieurs serveurs** : T9 ne change que l'adresse que cette machine a eue, d'après `HistoryService`, et n'écrit rien s'il ne la reconnaît pas.
+- **Le gel de la grille et la barre suivent l'attente en cours** (`Countdown.totalSeconds`), pas la fréquence, qui reste affichée dans la page du moteur.
 
 ## Les lots
 
