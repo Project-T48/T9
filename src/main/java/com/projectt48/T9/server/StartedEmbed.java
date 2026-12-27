@@ -6,12 +6,14 @@ import com.projectt48.T9.service.T9ConfigStore;
 public class StartedEmbed {
 
     /**
-     * Public : une méthode {@code main} non publique ne se lance que sur Java 25 et au-delà, et le
+     * Deux arguments facultatifs, qui l'emportent sur le réglage : le port, puis l'adresse d'écoute.
+     *
+     * <p>Public : une méthode {@code main} non publique ne se lance que sur Java 25 et au-delà, et le
      * superviseur comme les descripteurs de service lancent cette classe.
      */
     public static void main(String[] args) {
-        // avant toute lecture de la configuration : TomcatServer lit son port à l'initialisation de
-        // sa classe, et une révision en attente doit être promue avant
+        // avant toute lecture de la configuration : TomcatServer y lit son adresse et son port, et une
+        // révision en attente doit être promue avant
         T9ConfigStore.boot();
 
         Server app = new TomcatServer();

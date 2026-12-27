@@ -19,7 +19,9 @@ public enum CommonDir implements Folder {
     configStore("T9-configstore"),
     auditLog("T9-audit"),
     snapshots("T9-snapshots"),
-    serviceDir("T9-service");
+    serviceDir("T9-service"),
+    /** Les fichiers de travail de Tomcat, qui les créait dans le répertoire de lancement. */
+    serverWork("T9-tomcat");
 
     private final String value;
 

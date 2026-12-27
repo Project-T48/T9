@@ -1,4 +1,5 @@
 # Service systemd de T9.
+#   sudo useradd --system --user-group --no-create-home --home-dir /var/lib/project-t48/T9 --shell /usr/sbin/nologin t9
 #   sudo cp t9.service /etc/systemd/system/ && sudo systemctl daemon-reload
 #   sudo systemctl enable --now t9
 #
@@ -6,7 +7,10 @@
 # (redémarrage demandé depuis la console) ou après une panne. systemd ne relance que le superviseur,
 # s'il abandonne. /opt/t9 contient T9.jar, lib/ (dependency:copy-dependencies, includeScope=compile)
 # et src/main/webapp/. Les données vont sous la racine de T9 (T9_DATA_DIR, /var/lib/project-t48/T9).
-# Le compte t9 doit pouvoir y créer ses dossiers : sudo install -d -o t9 -g t9 /var/lib/project-t48
+# T9 n'écrit que là, et dans les dossiers T10 et logFacility à côté : ils sont créés et donnés au
+# compte t9 au démarrage. Le reste du disque est en lecture seule pour lui.
+# Une variable T9_DATA_DIR, T10_DATA_DIR ou LOGFACILITY_DATA_DIR se met dans une ligne Environment= ;
+# le dossier se change alors aussi dans ExecStartPre et ReadWritePaths.
 [Unit]
 Description=T9 - service DDNS supervise
 After=network-online.target
@@ -16,10 +20,22 @@ Wants=network-online.target
 Type=simple
 User=t9
 WorkingDirectory=/opt/t9
+# T9 lancé à la main en root laisse des fichiers à root : ils sont rendus à t9 à chaque démarrage.
+ExecStartPre=+/bin/mkdir -p -m 700 /var/lib/project-t48/T9 /var/lib/project-t48/T10 /var/lib/project-t48/logFacility
+ExecStartPre=+/bin/chown -R --from=root t9: /var/lib/project-t48/T9 /var/lib/project-t48/T10 /var/lib/project-t48/logFacility
 ExecStart=/usr/bin/java -Dfile.encoding=UTF-8 -cp /opt/t9/T9.jar:/opt/t9/lib/* com.projectt48.T9.server.Supervisor
+# 143 : la machine virtuelle arrêtée par systemctl stop, ce n'est pas une panne.
+SuccessExitStatus=143
 Restart=on-failure
 RestartSec=30
 TimeoutStopSec=40
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ReadWritePaths=/var/lib/project-t48/T9 /var/lib/project-t48/T10 /var/lib/project-t48/logFacility
+# Pour écouter sur un port inférieur à 1024, et rien d'autre.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 
 [Install]
 WantedBy=multi-user.target

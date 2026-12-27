@@ -5,8 +5,12 @@ import com.projectt48.T9.configstore.ConfigStoreException;
 import com.projectt48.T9.configstore.Revision;
 import com.projectt48.T9.records.InternalSetting;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.Optional;
+
 /**
- * Le réglage interne du serveur — port, options de service — porté par la section {@code server}
+ * Le réglage interne du serveur — adresse, port, options de service — porté par la section {@code server}
  * du socle de configuration.
  *
  * <p>La lecture n'écrit pas : une section absente sert ses valeurs par défaut, et seule une écriture explicite crée
@@ -14,12 +18,12 @@ import com.projectt48.T9.records.InternalSetting;
  */
 public class InternalSettingService {
 
-    /** 0 tant que le serveur embarqué n'écoute pas — ou toujours, dans un conteneur qui n'est pas le sien. */
-    private static volatile int listeningPort;
+    /** {@code null} tant que le serveur embarqué n'écoute pas — ou toujours, dans un conteneur qui n'est pas le sien. */
+    private static volatile InetSocketAddress listening;
 
     /** Appelé par le serveur embarqué, une fois son port ouvert. */
-    public static void listeningOn(int port) {
-        listeningPort = port;
+    public static void listeningOn(InetAddress address, int port) {
+        listening = new InetSocketAddress(address, port);
     }
 
     /**
@@ -27,7 +31,16 @@ public class InternalSettingService {
      * {@code server} n'est qu'une demande : un port passé en argument au lancement l'emporte.
      */
     public static String listeningPortText() {
-        return listeningPort > 0 ? String.valueOf(listeningPort) : "—";
+        final InetSocketAddress current = listening;
+        return current == null ? "—" : String.valueOf(current.getPort());
+    }
+
+    /**
+     * L'adresse sur laquelle T9 répond réellement, si elle est connue. Celle du réglage n'est qu'une demande :
+     * une adresse que la machine n'a pas est remplacée au démarrage.
+     */
+    public static Optional<InetAddress> listeningAddress() {
+        return Optional.ofNullable(listening).map(InetSocketAddress::getAddress);
     }
 
     public static InternalSetting loadConfiguration() {
@@ -35,7 +48,7 @@ public class InternalSettingService {
     }
 
     /**
-     * @param mode {@link ApplyMode#RESTART} pour le prochain démarrage — le port n'est lu qu'une fois
+     * @param mode {@link ApplyMode#RESTART} pour le prochain démarrage — l'adresse et le port ne sont lus qu'une fois
      * @throws ConfigStoreException si le réglage est refusé
      */
     public static Revision saveConfiguration(InternalSetting setting, ApplyMode mode, String actor) {

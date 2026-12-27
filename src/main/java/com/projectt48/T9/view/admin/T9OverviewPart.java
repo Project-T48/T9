@@ -32,6 +32,7 @@ import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 
+import java.net.InetAddress;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -215,6 +216,8 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
     private AdminPanel server() {
         final BootReport report = context.store().lastBootReport();
         final SpecSheet facts = new SpecSheet()
+                .add(context.translate("T9PanelActiveAddress"), InternalSettingService.listeningAddress()
+                        .map(InetAddress::getHostAddress).orElse("—"))
                 .add(context.translate("T9PanelActivePort"), InternalSettingService.listeningPortText())
                 .add(context.translate("T9PanelRealm"), AccountBootstrap.realmId())
                 .add(context.translate("T9PanelRunAtStartup"), yesNo(InternalSettingService.loadConfiguration().runServiceInStartupApp()))

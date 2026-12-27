@@ -2,7 +2,16 @@
   Service Windows de T9, par WinSW (https://github.com/winsw/winsw).
   Copier WinSW-x64.exe à côté de ce fichier sous le nom T9-service.exe, puis, en administrateur :
       T9-service.exe install
+      sc.exe config T9 obj= "NT SERVICE\T9"
+      icacls "%ProgramData%\project-t48\T9" /grant "NT SERVICE\T9:(OI)(CI)F" /T /C /Q
+      icacls "%ProgramData%\project-t48\T9" /setowner "NT SERVICE\T9" /T /C /Q
       T9-service.exe start
+  Les deux commandes icacls se répètent pour les dossiers T10 et logFacility, à côté de celui de T9.
+  Un dossier qui n'existe pas encore se crée d'abord (mkdir).
+
+  Sans la commande sc.exe, le service tourne avec le compte système, qui peut tout sur la machine.
+  NT SERVICE\T9 est un compte que Windows crée avec le service : il n'a pas de mot de passe. Il doit
+  pouvoir lire le dossier du programme et Java ; un dossier personnel (C:\Users) ne convient pas.
 
   Le service lance le superviseur (com.projectt48.T9.server.Supervisor), qui lance T9 dans un
   processus fils avec -DT9.supervised=true et le relance :

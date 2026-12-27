@@ -10,6 +10,7 @@ import com.projectt48.T9.configstore.RestartCoordinator;
 import com.projectt48.T9.configstore.SnapshotService;
 import com.projectt48.T9.context.AccountContext;
 import com.projectt48.T9.db.DbParam;
+import com.projectt48.T9.functions.IpLiteral;
 import com.projectt48.T9.projectfiles.ProjectFiles;
 import com.projectt48.T9.records.BackupSetting;
 import com.projectt48.T9.records.DdnsEngineSetting;
@@ -34,8 +35,8 @@ import java.nio.file.Path;
  * {@code T9-audit/}, {@code T9-snapshots/}.
  *
  * <h2>Démarrage</h2>
- * {@link #boot()} doit précéder toute lecture de la configuration : {@code TomcatServer} lit son
- * port à l'initialisation de sa classe. Il est appelé par {@code StartedEmbed} en embarqué, et par
+ * {@link #boot()} doit précéder toute lecture de la configuration : {@code TomcatServer} y lit son
+ * adresse et son port. Il est appelé par {@code StartedEmbed} en embarqué, et par
  * {@code StartupListener} pour un déploiement WAR ; le second appel rend le rapport du premier.
  *
  * <h2>Supervision</h2>
@@ -49,9 +50,9 @@ public final class T9ConfigStore {
 
     private static final int AUDIT_DAYS = 365;
 
-    /** Port d'écoute et options de service. Lu une fois au démarrage du serveur : promu au suivant. */
+    /** Adresse et port d'écoute, options de service. Lu une fois au démarrage du serveur : promu au suivant. */
     public static final ConfigSection<InternalSetting> SERVER = new ConfigSection<>("server",
-            InternalSetting.class, ApplyMode.RESTART, () -> new InternalSetting(5080, false, true),
+            InternalSetting.class, ApplyMode.RESTART, InternalSetting::defaults,
             T9ConfigStore::validateServer);
 
     /** Seuils de l'horloge du moteur DDNS, relus à chaque seconde. */
@@ -138,9 +139,14 @@ public final class T9ConfigStore {
     }
 
     static String validateServer(InternalSetting setting) {
-        return setting.portServer() < 1 || setting.portServer() > 65535
-                ? "port hors plage : " + setting.portServer()
-                : null;
+        if (setting.portServer() < 1 || setting.portServer() > 65535) return "port hors plage : " + setting.portServer();
+        if (IpLiteral.of(setting.address()).isEmpty()) return "adresse d'écoute invalide : " + setting.address();
+        try {
+            IpLiteral.list(setting.trustedProxies());
+        } catch (IllegalArgumentException invalid) {
+            return "serveur HTTPS de confiance : " + invalid.getMessage();
+        }
+        return null;
     }
 
     private static Parts parts() {
