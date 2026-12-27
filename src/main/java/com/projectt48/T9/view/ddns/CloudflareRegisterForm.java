@@ -9,6 +9,7 @@ import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.binder.Binder;
@@ -50,6 +51,8 @@ public final class CloudflareRegisterForm extends Composite<VerticalLayout> {
 
         final PasswordField tokenAuthField = new PasswordField();
         tokenAuthField.setWidthFull();
+        // sans cette indication, le navigateur propose de retenir le jeton, ou met ici un mot de passe qu'il connaît
+        tokenAuthField.setAutocomplete(Autocomplete.NEW_PASSWORD);
 
         binder.forField(zoneIdField)
                 .asRequired(I18n.translate(I18n.Bundle.general, "formZoneIdRequired"))

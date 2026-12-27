@@ -85,7 +85,7 @@ public final class T9ServerPart extends Composite<VerticalLayout> {
 
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
-        form.add(rules.createTitle(context.translate("T9PanelServer")),
+        form.add(context.title("T9PanelServer"),
                 facts);
         if (listening.isPresent() && !listening.get().isLoopbackAddress() && active.trustedProxies().isEmpty()) {
             form.add(Callout.builder(Tone.WARNING, context.translate("T9PanelOpenInClear")).build());

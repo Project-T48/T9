@@ -16,7 +16,6 @@ import com.projectt48.vaadinUi.components.feedback.Tone;
 import com.projectt48.vaadinUi.components.form.ButtonClass;
 import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
-import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
@@ -58,7 +57,7 @@ public final class T9ServiceUsersPart extends Composite<VerticalLayout> {
         grid.setEmptyState(EmptyState.builder(context.translate("T9PanelUsersEmpty")).compact(true).build());
 
         final FormComponent form = new FormComponent();
-        form.add(new Rules().createTitle(context.translate("T9PanelUsers")),
+        form.add(context.title("T9PanelUsers"),
                 PanelDialogs.action(context.translate("CsRefresh"), ButtonClass.buttonGrey, this::refresh),
                 notice,
                 grid);

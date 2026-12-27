@@ -41,7 +41,7 @@ public final class T9DatabasePart extends Composite<VerticalLayout> {
 
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
-        form.add(rules.createTitle(context.translate("T9PanelH2Console")), console,
+        form.add(context.title("T9PanelH2Console"), console,
                 rules.createRuleLabelLeft(context.line("T9PanelJdbcUrl", DbParam.jdbcUrl() + " — " + DbParam.user())),
                 PanelDialogs.action(context.translate("T9PanelH2Credentials"), ButtonClass.buttonGrey, () ->
                         PanelDialogs.confirmTyped(context, context.translate("T9PanelH2Credentials"),

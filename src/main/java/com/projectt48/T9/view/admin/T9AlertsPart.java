@@ -52,7 +52,7 @@ public final class T9AlertsPart extends Composite<VerticalLayout> {
 
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
-        form.add(rules.createTitle(context.translate("T9PanelAlerts")),
+        form.add(context.title("T9PanelAlerts"),
                 rules.createRuleLabelLeft(context.translate("T9PanelAlertHelp")),
                 new SpecSheet()
                         .add(context.translate("T9PanelAlertRegistered"), () -> List.of(registered))

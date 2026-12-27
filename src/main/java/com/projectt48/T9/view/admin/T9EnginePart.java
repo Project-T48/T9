@@ -91,7 +91,7 @@ public final class T9EnginePart extends Composite<VerticalLayout> implements Upd
         stop = PanelDialogs.button(context.translate("T9PanelEngineStop"), () ->
                 PanelDialogs.confirm(context, context.translate("T9PanelEngineStop"), context.translate("T9PanelEngineStopConfirm"), this::stop));
         force = PanelDialogs.button(context.translate("T9PanelEngineForce"), this::force);
-        form.add(rules.createTitle(context.translate("T9PanelEngineTitle")), new SpecSheet()
+        form.add(context.title("T9PanelEngineTitle"), new SpecSheet()
                 .add(context.translate("T9PanelEngineStatus"), () -> List.of(status))
                 .add(context.translate("T9PanelEngineLastEntry"), () -> List.of(lastEntry)));
         form.createMultiColumnRow(new ButtonRow(ButtonClass.buttonGreen, start),

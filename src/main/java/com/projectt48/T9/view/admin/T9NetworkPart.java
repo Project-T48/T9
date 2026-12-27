@@ -59,7 +59,7 @@ public final class T9NetworkPart extends Composite<VerticalLayout> {
         final NetworkChangeDetector instance = NetworkChangeDetector.getInstance();
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
-        form.add(rules.createTitle(context.translate("T9PanelNetwork")), state);
+        form.add(context.title("T9PanelNetwork"), state);
         form.createMultiColumnRow(
                 PanelDialogs.action(context.translate("T9PanelDetectorStart"), ButtonClass.buttonGreen, () -> detector("ddns.detector.start", instance::start)),
                 PanelDialogs.action(context.translate("T9PanelDetectorStop"), ButtonClass.buttonRed, () -> detector("ddns.detector.stop", instance::stop)),
@@ -69,7 +69,7 @@ public final class T9NetworkPart extends Composite<VerticalLayout> {
                 new ToggleButtonRow(context.translate("T9PanelDetectorAtStartup"), context.translate("T9PanelDetectorAtStartupHelp"), runAtStartup).setLabelPosition(LabelPosition.ASIDE),
                 new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveDetector())),
                 rules.createRuleGuideLine(),
-                rules.createTitle(context.translate("T9PanelIpProviders")),
+                context.title("T9PanelIpProviders"),
                 new IntegerFieldRow(context.translate("T9PanelTimeout"), context.translate("T9PanelTimeoutHelp"), timeout).setLabelPosition(LabelPosition.ASIDE),
                 new TextFieldRow(context.translate("T9PanelUserAgent"), context.translate("T9PanelUserAgentHelp"), userAgent).setLabelPosition(LabelPosition.ASIDE),
                 new ButtonRow(ButtonClass.buttonGreen, new Button(context.translate("T9PanelSaveNow"), event -> saveProviders())));

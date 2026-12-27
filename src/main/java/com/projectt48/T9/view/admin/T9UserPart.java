@@ -9,7 +9,6 @@ import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.form.LabelPosition;
 import com.projectt48.vaadinUi.components.form.row.SelectRow;
-import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.html.Div;
@@ -40,7 +39,7 @@ final class T9UserPart extends Composite<VerticalLayout> {
         });
 
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
-        form.add(new Rules().createTitle(context.translate(titleKey)),
+        form.add(context.title(titleKey),
                 new SelectRow<>(context.translate("T9PanelUser"), context.translate("T9PanelUserHelp"), user));
         // à côté et non dedans : le contenu a son formulaire, et HTML n'en admet pas un dans un autre
         getContent().add(form, shown);

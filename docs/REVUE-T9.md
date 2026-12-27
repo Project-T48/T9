@@ -14,6 +14,9 @@ Faite dans la nuit du 27 décembre 2026, sur la version 1.7.1 (commit `fb457a5`)
 | 3. Réseau et installation | 1.7.4 | A4 et A12 corrigés ; l'installation réelle du service reste à essayer |
 | 4. Zone et base | 1.7.5 | A8, A9, A10 et A17 corrigés |
 | 5. Ménage | 1.7.6 | A13, A14, A21 et A22 corrigés ; l'historique de Git reste à nettoyer avant une publication |
+| 6. Finitions | 1.7.7 | A16, A18, A19 et A20 corrigés ; A15 avance |
+
+Les six lots sont faits. Il reste les essais réels, listés dans [ESSAIS-REELS.md](ESSAIS-REELS.md).
 
 - **A1.** Un compte qui rejoint le moteur est mis à jour 30 secondes plus tard : au démarrage de T9, à celui du moteur, et quand un compte est réactivé. L'option de la console « Première mise à jour sans attendre », qui ne valait que pour l'ajout d'un domaine, supprime aussi ces 30 secondes. Après une panne passagère (réseau coupé, adresse introuvable, Cloudflare débordé, domaine occupé), T9 réessaie après 1, 5, puis 15 minutes, et ensuite toutes les 15 minutes tant qu'elle dure, sans dépasser la fréquence choisie. Un refus net, comme un jeton révoqué, attend le cycle suivant. La fréquence par défaut passe d'une fois par jour à 15 minutes ; un compte qui a déjà enregistré ses préférences garde la sienne.
 - **A2.** Une liste de comptes illisible n'est plus une liste vide : aucun compte n'est oublié et le moteur réessaie une minute après. S'il démarre alors que la base ne répond pas, il relit les comptes manquants chaque minute. L'alerte proposée n'a donc plus d'objet.
@@ -29,15 +32,20 @@ Faite dans la nuit du 27 décembre 2026, sur la version 1.7.1 (commit `fb457a5`)
 - **A12.** Le service installé par la console tourne avec un compte limité : `NT SERVICE\T9` sous Windows, `t9` sous Linux. Il n'écrit que dans les dossiers de données T9, T10 et logFacility. Sous Linux, le reste du disque est en lecture seule pour lui, et l'unité est copiée dans `/etc/systemd/system` : liée depuis les données de T9, elle aurait permis au compte de se redonner `root`. Si un de ces dossiers appartient déjà au service d'une autre application, rien n'est installé. **Un service installé avant la 1.7.4 garde tous ses droits** : il faut le désinstaller, puis l'installer de nouveau ; le bouton « État » montre son compte. Sous Windows, le programme WinSW reste dans les données de T9, où le compte du service peut écrire : un administrateur ne devrait pas l'y lancer s'il soupçonne T9 d'avoir été attaqué.
 - **A13.** `tomcat-users.xml` et `mgmt-users.properties` sont supprimés. **Leurs mots de passe restent dans l'historique de Git** : à changer s'ils servent encore ailleurs. Avant une première publication, l'historique est à nettoyer, ou le dépôt à refaire.
 - **A14.** Un `.gitignore` écarte ce que Maven, Vaadin et IntelliJ refont, et `target/` n'est plus suivi ; il reste sur le disque. `prod.bundle` reste suivi et vient d'être refait : périmé depuis la 1.2.5, il obligeait à reconstruire l'interface avec Node à chaque fois. À jour, une construction de production prend environ 18 secondes au lieu de 75 et ne le modifie plus. Il faut le refaire quand l'interface change.
-- **A15.** `UpdateServiceTest` teste les cycles, le démarrage, les nouveaux essais et une base muette. `EngineStopTest` (1.7.3) teste l'arrêt, le remplacement de la base et l'effacement d'un compte pendant que Cloudflare tarde à répondre. `ServerNetworkTest` et `ServiceInstallerTest` (1.7.4) testent l'adresse d'écoute, le serveur HTTPS de confiance et les fichiers de service produits. `DomainWritesTest` (1.7.5) teste les écritures d'un domaine quand la base refuse ou ne répond pas, et les ajouts simultanés. `ServiceUserServiceTest` (1.7.6) teste la suspension et le retour d'un compte. Restent sans test : le détecteur de réseau, les en-têtes de sécurité et l'accès aux pages d'un compte sans droit.
+- **A15.** `UpdateServiceTest` teste les cycles, le démarrage, les nouveaux essais et une base muette. `EngineStopTest` (1.7.3) teste l'arrêt, le remplacement de la base et l'effacement d'un compte pendant que Cloudflare tarde à répondre. `ServerNetworkTest` et `ServiceInstallerTest` (1.7.4) testent l'adresse d'écoute, le serveur HTTPS de confiance et les fichiers de service produits. `DomainWritesTest` (1.7.5) teste les écritures d'un domaine quand la base refuse ou ne répond pas, et les ajouts simultanés. `ServiceUserServiceTest` (1.7.6) teste la suspension et le retour d'un compte. `SecurityHeadersFilterTest` (1.7.7) teste les en-têtes de sécurité. Restent sans test : le détecteur de réseau et l'accès aux pages d'un compte sans droit.
+- **A16.** Les cases et les listes des tableaux disent maintenant de quelle entrée il s'agit : « Suivre exemple.fr », « Adresses suivies : exemple.fr ». Chaque page n'a plus qu'un titre de premier niveau ; ceux de ses parties sont annoncés au second, sans changer à l'écran. Presque tous les champs des formulaires, eux, n'ont toujours pas de nom : cela vient de vaadinUi, voir plus bas.
 - **A17.** Un domaine s'ajoute, se recharge et se supprime en une seule transaction : son nom, ses entrées, son jeton et sa place dans la liste du compte. Si une écriture échoue, rien n'a changé. Deux ajouts de la même zone au même instant n'en gardent qu'un. La contrainte d'unicité proposée n'a pas été ajoutée : la base ne s'ouvre qu'à un seul T9 à la fois, un verrou dans T9 suffit donc, sans modifier les tables ni buter sur une zone déjà en double.
+- **A18.** T9 n'accepte plus qu'une adresse publique. Il refuse celles d'un réseau local ou de la machine elle-même, et celles qui sont réservées, puis interroge le service d'adresse suivant.
+- **A19.** Le champ du jeton demande au navigateur de ne pas proposer de mot de passe connu ni de retenir la saisie, comme celui du webhook.
+- **A20.** `script.`, `media.` et `data.project-t48.com` sont retirés, et aucun autre site ne peut plus appeler T9 depuis un navigateur. Les pages de T9 et les centres de T10 s'ouvrent sans rien de bloqué.
 - **A21.** Tout ce qui était listé est retiré, avec trois dossiers que plus rien n'utilisait dans `CommonDir`. `ServiceUserService.addManualDisable` reste : l'interrupteur d'un compte s'en sert maintenant. `T9.iml` reste sur le disque, parce qu'IntelliJ s'en sert, mais n'est plus suivi. T9 ne lit et n'écrit le JSON qu'avec Gson. `mvnw` et `mvnw.cmd`, absents de la liste, sont laissés en place ; sans leur dossier `.mvn`, ils ne marchent sans doute plus.
 - **A22.** `commons-net`, `jsch` et les deux `jstl` sont retirés, ainsi qu'`org.json`. Aucune classe des bibliothèques chargées par T9 ne les appelle, sauf une d'Atmosphere pour `org.json`, que T9 et Vaadin n'emploient pas. T9 démarre et ses 22 pages s'ouvrent sans eux.
 
-Deux défauts absents de la revue, trouvés et corrigés dans le lot 3 :
+Trois défauts absents de la revue, trouvés et corrigés en route :
 
-- **Port déjà pris.** Tomcat notait l'erreur puis continuait : T9 tournait sans console, son moteur en marche, peut-être à côté d'un autre T9. Il s'arrête maintenant avec un message clair, et le superviseur réessaie.
-- **Messages perdus.** Les messages de démarrage du serveur, erreurs comprises, n'étaient écrits nulle part. Ils sortent maintenant au même endroit que ceux du superviseur. Tomcat crée aussi son dossier de travail dans les données de T9 (`T9-tomcat`), et non plus dans le dossier de lancement ; un ancien dossier `tomcat.<port>` ne sert plus.
+- **Port déjà pris** (lot 3). Tomcat notait l'erreur puis continuait : T9 tournait sans console, son moteur en marche, peut-être à côté d'un autre T9. Il s'arrête maintenant avec un message clair, et le superviseur réessaie.
+- **Messages perdus** (lot 3). Les messages de démarrage du serveur, erreurs comprises, n'étaient écrits nulle part. Ils sortent maintenant au même endroit que ceux du superviseur. Tomcat crée aussi son dossier de travail dans les données de T9 (`T9-tomcat`), et non plus dans le dossier de lancement ; un ancien dossier `tomcat.<port>` ne sert plus.
+- **Captcha bloqué** (lot 6). T10 permet d'activer un captcha devant la page de connexion, mais la politique de contenu de T9 bloquait son script : plus personne n'aurait pu se connecter, pas même l'administrateur. T9 autorise maintenant le site du captcha choisi, et lui seul, tant qu'il est activé. ALTCHA s'affiche ; le cocher et se connecter reste à essayer, comme Turnstile.
 
 ## En bref
 
@@ -338,12 +346,7 @@ La politique de contenu autorise `script.`, `media.` et `data.project-t48.com`, 
 
 ## Ce qui n'a jamais été essayé en vrai
 
-Ces essais ont besoin de vous :
-
-- **Cloudflare réel :** créer une entrée, changer son TTL, activer le proxy. À faire sur un nom sans importance.
-- **Webhook réel :** Discord, Slack ou un autre service.
-- **Restauration sur une autre machine**, avec une copie du dossier des identifiants. À essayer aussi : la base de T9 restaurée avec des comptes T10 neufs. Les comptes sont dans la base de T10, que cette sauvegarde ne contient pas.
-- **Installation comme service**, sous Windows et sous Linux.
+Ces essais ont besoin de vous. La liste, avec les étapes, est dans [ESSAIS-REELS.md](ESSAIS-REELS.md).
 
 ## Ordre de correction proposé
 

@@ -12,7 +12,6 @@ import com.projectt48.T9.view.panel.PanelEntry;
 import com.projectt48.T9.view.panel.PanelPage;
 import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
-import com.projectt48.vaadinUi.components.rules.Rules;
 import com.projectt48.vaadinUi.utils.FontAwesomeIcon;
 import com.projectt48.vaadinUi.utils.FontAwesomeStyle;
 import com.vaadin.flow.component.Component;
@@ -83,7 +82,7 @@ enum T9HolderPage {
 
     /** Centré, comme les titres que les pages de la console posent dans un formulaire. */
     private static Component title(PanelContext context, String key) {
-        final Div title = new Div(new Rules().createTitle(context.translate(key)));
+        final Div title = new Div(context.title(key));
         title.getStyle().set("text-align", "center").set("margin", "var(--space-4) 0");
         return title;
     }

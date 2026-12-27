@@ -15,7 +15,6 @@ import com.projectt48.vaadinUi.components.form.row.ButtonRow;
 import com.projectt48.vaadinUi.components.form.row.SelectRow;
 import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
-import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -75,7 +74,7 @@ public final class LogsPart extends Composite<VerticalLayout> {
 
         final Button refresh = new Button(context.translate("CsRefresh"), event -> refresh());
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
-        form.add(new Rules().createTitle(context.translate("CsLogsTitle")));
+        form.add(context.title("CsLogsTitle"));
         // un seul canal : rien à choisir
         if (context.logChannels().size() > 1) {
             form.add(new SelectRow<>(context.translate("CsLogsChannel"), context.translate("CsLogsChannelHelp"), channel));

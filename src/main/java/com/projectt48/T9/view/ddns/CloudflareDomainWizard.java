@@ -93,6 +93,7 @@ final class CloudflareDomainWizard extends Composite<VerticalLayout> {
         final List<DnsEntry> entries = zone.records().getDnsList();
         final GridTable<DnsEntry> table = context.table();
         final Checkbox all = new Checkbox(!entries.isEmpty() && entries.stream().allMatch(DnsEntry::isDomainVerified));
+        all.setAriaLabel(context.translate("T9PanelDnsFollowAll"));
         all.addValueChangeListener(event -> {
             if (!event.isFromClient()) return;
             entries.forEach(entry -> entry.setDomainVerified(event.getValue()));
@@ -100,6 +101,7 @@ final class CloudflareDomainWizard extends Composite<VerticalLayout> {
         });
         table.addComponentColumnWithCustomHeader(all, entry -> {
             final Checkbox followed = new Checkbox(entry.isDomainVerified());
+            followed.setAriaLabel(context.translate("T9PanelDnsFollow").formatted(entry.getSubDomainName()));
             followed.addValueChangeListener(event -> {
                 entry.setDomainVerified(event.getValue());
                 if (!event.getValue()) all.setValue(false);
@@ -131,6 +133,7 @@ final class CloudflareDomainWizard extends Composite<VerticalLayout> {
         select.setItems(IpSupport.values());
         select.setItemLabelGenerator(context::label);
         select.setValue(entry.getIpSupport());
+        select.setAriaLabel(context.line("registerTypeIp", entry.getSubDomainName()));
         select.addValueChangeListener(event -> entry.setIpSupport(event.getValue()));
         return FormComponent.buildColumn(null, select);
     }

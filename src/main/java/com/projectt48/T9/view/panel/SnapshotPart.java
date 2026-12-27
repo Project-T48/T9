@@ -46,7 +46,7 @@ public final class SnapshotPart extends Composite<VerticalLayout> {
 
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
-        form.add(rules.createTitle(context.translate("CsSnapshotTitle")),
+        form.add(context.title("CsSnapshotTitle"),
                 PanelDialogs.action(context.translate("CsSnapshotExport"), ButtonClass.buttonGreen, this::export),
                 rules.createRuleLabelLeft(context.translate("CsSnapshotSaved") + " — " + context.snapshots().directory()),
                 saved,

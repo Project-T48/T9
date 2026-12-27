@@ -79,6 +79,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         getContent().setSpacing(false);
         getContent().setWidthFull();
 
+        all.setAriaLabel(context.translate("T9PanelDnsFollowAll"));
         all.addValueChangeListener(event -> {
             if (event.isFromClient() && event.getValue() != null) verifyAll(event.getValue());
         });
@@ -253,6 +254,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
 
     private Checkbox verifiedBox(DnsEntry entry) {
         final Checkbox box = new Checkbox(entry.isDomainVerified());
+        box.setAriaLabel(context.translate("T9PanelDnsFollow").formatted(entry.getSubDomainName()));
         box.addValueChangeListener(event -> {
             if (!event.isFromClient() || event.getValue() == null) return;
             context.attempt(() -> {
@@ -283,6 +285,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         select.setItems(IpSupport.values());
         select.setItemLabelGenerator(context::label);
         select.setValue(entry.getIpSupport());
+        select.setAriaLabel(context.line("registerTypeIp", entry.getSubDomainName()));
         select.setWidth("9rem");
         select.addValueChangeListener(event -> {
             if (!event.isFromClient() || event.getValue() == null || event.getValue() == entry.getIpSupport()) return;

@@ -10,7 +10,9 @@ import com.projectt48.T9.configstore.ConfigStoreException;
 import com.projectt48.T9.configstore.RestartCoordinator;
 import com.projectt48.T9.configstore.SnapshotService;
 
+import com.projectt48.vaadinUi.components.rules.Rules;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
+import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.router.Location;
 import com.vaadin.flow.router.QueryParameters;
@@ -92,6 +94,16 @@ public record PanelContext(ConfigStore store,
     /** « Libellé : valeur », ponctué comme dans la langue de la session. */
     public String line(String key, Object value) {
         return translate("UiLabelValue").formatted(translate(key), value);
+    }
+
+    /**
+     * Le titre d'une partie de page. Le centre a déjà le sien, seul de premier niveau : un lecteur d'écran annonce
+     * celui-ci au second, sous l'autre.
+     */
+    public H1 title(String key) {
+        final H1 title = new Rules().createTitle(translate(key));
+        title.getElement().setAttribute("aria-level", "2");
+        return title;
     }
 
     /** Le texte d'une clé, ou {@code fallback} si elle n'en a pas : T10 rend alors {@code [fichier: clé]}. */

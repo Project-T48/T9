@@ -13,7 +13,6 @@ import com.projectt48.vaadinUi.components.form.FormComponent;
 import com.projectt48.vaadinUi.components.form.LabelPosition;
 import com.projectt48.vaadinUi.components.form.row.SelectRow;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
-import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -51,7 +50,7 @@ public final class RevisionHistoryPart extends Composite<VerticalLayout> {
         grid.setEmptyState(EmptyState.builder(context.translate("CsHistoryEmpty")).compact(true).build());
 
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
-        form.add(new Rules().createTitle(context.translate("CsHistoryTitle")),
+        form.add(context.title("CsHistoryTitle"),
                 new SelectRow<>(context.translate("CsSection"), context.translate("CsSectionHelp"), section),
                 PanelDialogs.action(context.translate("CsAdopt"), ButtonClass.buttonGrey, this::adopt),
                 grid);

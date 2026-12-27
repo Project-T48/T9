@@ -39,7 +39,7 @@ public final class PendingChangesPart extends Composite<VerticalLayout> {
         final ConfigStore store = context.store();
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
-        form.add(rules.createTitle(context.translate("CsPendingTitle")));
+        form.add(context.title("CsPendingTitle"));
 
         final List<ConfigSection<?>> pending = store.sections().stream().filter(store::hasPending).toList();
         if (pending.isEmpty()) form.add(EmptyState.builder(context.translate("CsPendingNone")).compact(true).build());

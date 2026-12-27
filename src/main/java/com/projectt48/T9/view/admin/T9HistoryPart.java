@@ -33,9 +33,9 @@ public final class T9HistoryPart extends Composite<VerticalLayout> {
 
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
-        form.add(rules.createTitle(context.translate("T9PanelHistoryAddresses")), addresses,
+        form.add(context.title("T9PanelHistoryAddresses"), addresses,
                 rules.createRuleGuideLine(),
-                rules.createTitle(context.translate("T9PanelHistoryEntries")), changes);
+                context.title("T9PanelHistoryEntries"), changes);
         getContent().add(form);
 
         context.attempt(() -> {

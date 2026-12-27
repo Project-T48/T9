@@ -85,7 +85,7 @@ public final class T9BackupsPart extends Composite<VerticalLayout> {
 
         final Rules rules = new Rules();
         final FormComponent form = new FormComponent();
-        form.add(rules.createTitle(context.translate("T9PanelBackups")),
+        form.add(context.title("T9PanelBackups"),
                 rules.createRuleLabelLeft(context.translate("T9PanelBackupHelp").formatted(
                         ProjectFiles.project().folder(CommonDir.configurationDb))),
                 PanelDialogs.action(context.translate("T9PanelBackupNow"), ButtonClass.buttonGreen, () -> context.attempt(() -> {
@@ -105,7 +105,7 @@ public final class T9BackupsPart extends Composite<VerticalLayout> {
                                 context.translate("CsFileRejected"))
                         .build(),
                 rules.createRuleGuideLine(),
-                rules.createTitle(context.translate("T9PanelBackupSchedule")),
+                context.title("T9PanelBackupSchedule"),
                 new SpecSheet()
                         .add(context.translate("T9PanelBackupLast"), () -> List.of(last))
                         .add(context.translate("T9PanelBackupNext"), () -> List.of(next)),

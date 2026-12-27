@@ -12,7 +12,6 @@ import com.projectt48.vaadinUi.components.form.LabelPosition;
 import com.projectt48.vaadinUi.components.form.row.SelectRow;
 import com.projectt48.vaadinUi.components.form.row.TextFieldRow;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
-import com.projectt48.vaadinUi.components.rules.Rules;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
@@ -88,7 +87,7 @@ public final class AuditLogPart extends Composite<VerticalLayout> {
         final List<String> header = Stream.of("CsColDate", "CsColActor", "CsColAction", "CsColTarget", "CsColDetails",
                 "CsColActorId", "CsColActionId", "CsColTargetId").map(context::translate).toList();
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
-        form.add(new Rules().createTitle(context.translate("CsAuditTitle")),
+        form.add(context.title("CsAuditTitle"),
                 new SelectRow<>(context.translate("CsPeriod"), context.translate("CsAuditPeriodHelp"), period),
                 new SelectRow<>(context.translate("CsColAction"), action),
                 new TextFieldRow(context.translate("CsLogsKeyword"), context.translate("CsAuditKeywordHelp"), keyword),

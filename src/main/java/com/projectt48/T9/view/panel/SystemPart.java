@@ -36,7 +36,7 @@ public final class SystemPart extends Composite<VerticalLayout> {
         getContent().setPadding(false);
 
         final MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-        form.add(rules.createTitle(context.translate("CsSystemTitle")));
+        form.add(context.title("CsSystemTitle"));
         final SpecSheet facts = new SpecSheet()
                 .add(context.translate("CsSystemJava"), System.getProperty("java.version") + " — " + System.getProperty("java.vendor"))
                 .add(context.translate("CsSystemOs"), System.getProperty("os.name") + " " + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")")
