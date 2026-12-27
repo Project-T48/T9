@@ -35,6 +35,7 @@ public class ServiceUserDataBase {
         }
     }
 
+    /** @throws IllegalStateException si l'écriture échoue : une suspension passait pour faite */
     public void saveOrUpdateUser(String idUser, long dateExpire, UserServiceStatus serviceStatus) {
         String upsertSQL = """
                     MERGE INTO userService (idUser, dateExpire, statusUser)  
@@ -47,7 +48,7 @@ public class ServiceUserDataBase {
             stmt.setString(3, serviceStatus.name());
             stmt.executeUpdate();
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "utilisateurs du service : opération en échec", e);
+            throw new IllegalStateException("compte " + idUser + " non enregistré dans le service : " + e.getMessage(), e);
         }
     }
 
@@ -123,6 +124,12 @@ public class ServiceUserDataBase {
         }
     }
 
+    /**
+     * L'état d'un compte ; {@code null} s'il n'est pas inscrit au service.
+     *
+     * @throws IllegalStateException si la base ne répond pas : à la connexion, un compte suspendu par un
+     *                               administrateur passait pour nouveau et redevenait actif
+     */
     public UserServiceStatus loadStatusByUser(String idUser) {
         String selectSQL = "SELECT statusUser FROM userService WHERE  idUser = ? ;";
 
@@ -134,8 +141,7 @@ public class ServiceUserDataBase {
                 } else return null;
             }
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "utilisateurs du service : opération en échec", e);
-            return null;
+            throw new IllegalStateException("état du compte " + idUser + " illisible : " + e.getMessage(), e);
         }
     }
 

@@ -14,14 +14,17 @@ import com.projectt48.T9.service.CloudflareHttpClient.Refusal;
 import com.projectt48.T9.service.CloudflareHttpClient.ZoneRecord;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Callable;
 import java.util.stream.Stream;
 
 import static com.projectt48.T9.service.CloudflareConfigService.REGISTRAR_TIMEOUT_MS;
+import static com.projectt48.T9.service.CloudflareHttpClient.UPDATE_TIMEOUT_MS;
 
 /**
  * Ce qu'une personne demande d'écrire chez Cloudflare pour une entrée DNS : la créer, recréer celle qui a
@@ -43,6 +46,8 @@ public final class CloudflareEntryService {
         /** L'adresse publique à écrire est introuvable. */
         NO_ADDRESS,
         REFUSED,
+        /** Cloudflare n'a pas répondu, et la zone ne se lit plus : la demande a pu aboutir quand même. */
+        NO_ANSWER,
         /** Le moteur traite ce domaine. */
         BUSY,
         ACCOUNT_INACTIVE,
@@ -57,6 +62,61 @@ public final class CloudflareEntryService {
 
         private static Result of(Outcome outcome, String name) {
             return new Result(outcome, name, "");
+        }
+    }
+
+    /**
+     * Les réponses de Cloudflare à une demande faite en plusieurs écritures.
+     *
+     * <p>Une coupure levait, et ce qui avait déjà été accepté était oublié : l'enregistrement existait chez
+     * Cloudflare, T9 ne le connaissait pas, et un nouvel essai répondait « nom déjà pris ».
+     */
+    private static final class Answers {
+        private final List<String> problems = new ArrayList<>();
+        private boolean accepted;
+        /** Cloudflare ne répond plus : le reste n'est plus demandé, chaque attente dure plusieurs secondes. */
+        private boolean silent;
+        private boolean interrupted;
+
+        /**
+         * @param afterCut la réponse perdue, ce qui empêche l'écriture d'être faite — vide si elle l'est ; il lève
+         *                 s'il n'en sait rien
+         * @return vrai si l'écriture est faite
+         */
+        private boolean ask(String type, Callable<Optional<Refusal>> write, Callable<Optional<String>> afterCut) throws Exception {
+            if (silent) {
+                problems.add(type + " : non demandé");
+                return false;
+            }
+            try {
+                final Optional<Refusal> refusal = write.call();
+                refusal.ifPresent(refused -> problems.add(type + " : " + refused.reason()));
+                accepted |= refusal.isEmpty();
+                return refusal.isEmpty();
+            } catch (InterruptedException stopped) {
+                interrupted = true;
+            } catch (IOException cut) {
+                try {
+                    final Optional<String> problem = afterCut.call();
+                    problem.ifPresent(reason -> problems.add(type + " : " + reason));
+                    accepted |= problem.isEmpty();
+                    return problem.isEmpty();
+                } catch (InterruptedException stopped) {
+                    interrupted = true;
+                } catch (IOException | RuntimeException stillCut) {
+                    // la demande a pu aboutir : la personne en est prévenue
+                }
+            }
+            silent = true;
+            problems.add(type + " : aucune réponse");
+            return false;
+        }
+
+        /** À appeler une fois tout enregistré : H2 fermerait la base sous un fil interrompu. */
+        private Result result(String name) {
+            if (interrupted) Thread.currentThread().interrupt();
+            if (problems.isEmpty()) return Result.of(Outcome.DONE, name);
+            return new Result(accepted ? Outcome.PARTIAL : silent ? Outcome.NO_ANSWER : Outcome.REFUSED, name, String.join(" ; ", problems));
         }
     }
 
@@ -92,9 +152,12 @@ public final class CloudflareEntryService {
             entry.setIpSupport(families);
             entry.setTtl(ttl);
             entry.setProxied(proxied);
-            final Result result = createRecords(idUser, conf, entry, families(families));
+            final Map<IpSupport, String> addresses = new EnumMap<>(IpSupport.class);
+            final Optional<Result> unknown = findAddresses(idUser, name, families(families), addresses);
+            if (unknown.isPresent()) return unknown.get();
+            final Answers answers = createRecords(conf, entry, addresses);
             if (!entry.getRecordTypeList().isEmpty()) follow(idUser, idConf, zone, entry);
-            return result;
+            return answers.result(name);
         });
     }
 
@@ -111,31 +174,39 @@ public final class CloudflareEntryService {
             final List<IpSupport> missing = families(entry.getIpSupport()).stream().filter(family -> !present.contains(type(family))).toList();
             if (present.contains("CNAME") || missing.isEmpty()) return Result.of(Outcome.NAME_TAKEN, name);
             entry.setRecordTypeList(new ArrayList<>());
-            return createRecords(idUser, conf, entry, missing);
+            final Map<IpSupport, String> addresses = new EnumMap<>(IpSupport.class);
+            final Optional<Result> unknown = findAddresses(idUser, name, missing, addresses);
+            return unknown.isPresent() ? unknown.get() : createRecords(conf, entry, addresses).result(name);
         });
     }
 
-    /** Une adresse introuvable arrête tout avant le premier enregistrement ; un refus garde ceux déjà acceptés. */
-    private static Result createRecords(String idUser, CloudflareConf conf, DnsEntry entry, List<IpSupport> families) throws Exception {
-        final Map<IpSupport, String> addresses = new EnumMap<>(IpSupport.class);
+    /** @return ce qui arrête tout avant le premier enregistrement : une adresse introuvable ; vide sinon */
+    private static Optional<Result> findAddresses(String idUser, String name, List<IpSupport> families, Map<IpSupport, String> found) {
         for (IpSupport family : families) {
             final String address = ServiceUtil.publicAddress.apply(idUser, family == IpSupport.IPV4);
             if (address == null || address.isEmpty()) {
-                return new Result(Outcome.NO_ADDRESS, entry.getSubDomainName(), family == IpSupport.IPV4 ? "IPv4" : "IPv6");
+                return Optional.of(new Result(Outcome.NO_ADDRESS, name, family == IpSupport.IPV4 ? "IPv4" : "IPv6"));
             }
-            addresses.put(family, address);
+            found.put(family, address);
         }
-        final List<String> refusals = new ArrayList<>();
+        return Optional.empty();
+    }
+
+    /** Ajoute à l'entrée les enregistrements que Cloudflare a créés, y compris quand sa réponse s'est perdue. */
+    private static Answers createRecords(CloudflareConf conf, DnsEntry entry, Map<IpSupport, String> addresses) throws Exception {
+        final Answers answers = new Answers();
+        final String name = entry.getSubDomainName();
         for (Map.Entry<IpSupport, String> wanted : addresses.entrySet()) {
             final String type = type(wanted.getKey());
-            final Optional<Refusal> refusal = CloudflareHttpClient.createRecord(conf, type, entry.getSubDomainName(),
-                    wanted.getValue(), entry.getTtl(), entry.isProxied());
-            if (refusal.isEmpty()) entry.addRecordType(new RecordType(type, wanted.getValue()));
-            else refusals.add(type + " : " + refusal.get().reason());
+            final String address = wanted.getValue();
+            final boolean created = answers.ask(type,
+                    () -> CloudflareHttpClient.createRecord(conf, type, name, address, entry.getTtl(), entry.isProxied()),
+                    () -> CloudflareHttpClient.recordsNamed(conf, name, UPDATE_TIMEOUT_MS).stream()
+                            .anyMatch(record -> type.equals(record.type()) && CloudflareHttpClient.sameAddress(address, record.content()))
+                            ? Optional.empty() : Optional.of("aucune réponse, rien n'a été créé"));
+            if (created) entry.addRecordType(new RecordType(type, address));
         }
-        if (refusals.isEmpty()) return Result.of(Outcome.DONE, entry.getSubDomainName());
-        return new Result(entry.getRecordTypeList().isEmpty() ? Outcome.REFUSED : Outcome.PARTIAL,
-                entry.getSubDomainName(), String.join(" ; ", refusals));
+        return answers;
     }
 
     private static void follow(String idUser, String idConf, String zone, DnsEntry entry) {
@@ -171,18 +242,18 @@ public final class CloudflareEntryService {
             final List<ZoneRecord> records = records(conf, name, "A", "AAAA").toList();
             if (records.isEmpty()) return Result.of(Outcome.NOT_IN_ZONE, name);
 
-            final List<String> refusals = new ArrayList<>();
+            final Answers answers = new Answers();
             for (ZoneRecord record : records) {
-                CloudflareHttpClient.changeRecord(conf, record.id(), ttl, proxied)
-                        .ifPresent(refusal -> refusals.add(record.type() + " : " + refusal.reason()));
+                // régler deux fois ne change rien : la réponse perdue se redemande
+                final Callable<Optional<Refusal>> setting = () -> CloudflareHttpClient.changeRecord(conf, record.id(), ttl, proxied);
+                answers.ask(record.type(), setting, () -> setting.call().map(Refusal::reason));
             }
-            if (!refusals.isEmpty()) {
-                return new Result(refusals.size() == records.size() ? Outcome.REFUSED : Outcome.PARTIAL, name, String.join(" ; ", refusals));
-            }
+            final Result result = answers.result(name);
+            if (result.outcome() != Outcome.DONE) return result;
             entry.setTtl(proxied ? 0 : ttl);
             entry.setProxied(proxied);
             repository.saveSettings(idUser, idConf, entry);
-            return Result.of(Outcome.DONE, name);
+            return result;
         });
     }
 

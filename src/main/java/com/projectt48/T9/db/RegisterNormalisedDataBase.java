@@ -75,73 +75,46 @@ public class RegisterNormalisedDataBase {
         return names.size();
     }
 
-    /**
-     * Sauvegarde générique de la configuration d'un fournisseur.
-     *
-     * @throws IllegalStateException si l'écriture échoue : l'appelant ne doit pas rattacher au registre
-     *                               une configuration qui n'a pas été enregistrée
-     */
-    public <T> void saveProviderConfig(String idUser, String idConf, String typeConf, T conf) {
+    /** Enregistre la configuration d'un fournisseur. Elle ne va pas seule : voir {@link DomainDataBase}. */
+    static <T> void saveProviderConfig(Connection conn, String idUser, String idConf, String typeConf, T conf) throws SQLException {
         String upsertSQL = """
                     MERGE INTO providerConfigurations (idUser,idConf,typeConf, jsonConf)
                     KEY(idConf)
                     VALUES (?, ?, ?, ?);
                 """;
-        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(upsertSQL)) {
+        try (PreparedStatement stmt = conn.prepareStatement(upsertSQL)) {
             stmt.setString(1, idUser);
             stmt.setString(2, idConf);
             stmt.setString(3, typeConf);
             stmt.setString(4, gson.toJson(conf));
             stmt.executeUpdate();
-        } catch (SQLException e) {
-            throw new IllegalStateException("configuration " + idConf + " non enregistrée : " + e.getMessage(), e);
         }
     }
 
-    // Récupération et désérialisation dynamique selon la classe cible <T>
+    /**
+     * La configuration d'un fournisseur, relue dans la classe donnée ; {@code null} si ce compte n'en a pas sous
+     * cet identifiant.
+     *
+     * @throws IllegalStateException si la base ne répond pas : une zone déjà enregistrée passerait pour nouvelle
+     */
     public <T> T getProviderConfig(String idUser, String idConf, Class<T> classType) {
         String selectSQL = "SELECT jsonConf FROM providerConfigurations WHERE idConf = ? AND idUser =?;";
         try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(selectSQL)) {
             stmt.setString(1, idConf);
             stmt.setString(2, idUser);
             try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    String json = rs.getString("jsonConf");
-                    return gson.fromJson(json, classType);
-                }
+                return rs.next() ? gson.fromJson(rs.getString("jsonConf"), classType) : null;
             }
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "configurations de registrar : opération en échec", e);
+            throw new IllegalStateException("configuration " + idConf + " illisible : " + e.getMessage(), e);
         }
-        return null;
     }
 
-    // Suppression d'une configuration par son ID
-    public void deleteProviderConfig(String idUser, String idConf) {
-        String deleteSQL = "DELETE FROM providerConfigurations WHERE idConf = ? AND idUser =?;";
-        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(deleteSQL)) {
+    static void deleteProviderConfig(Connection conn, String idUser, String idConf) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement("DELETE FROM providerConfigurations WHERE idConf = ? AND idUser =?;")) {
             stmt.setString(1, idConf);
             stmt.setString(2, idUser);
             stmt.executeUpdate();
-        } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "configurations de registrar : opération en échec", e);
-        }
-    }
-
-    /**
-     * Supprime toutes les configurations d'un type de fournisseur pour un utilisateur.
-     *
-     * <p>Filtrait sur le seul type : purger les configurations Cloudflare d'un utilisateur effaçait
-     * celles de tous les utilisateurs.
-     */
-    public void purgeProviders(String idUser, String typeConf) {
-        String deleteSQL = "DELETE FROM providerConfigurations WHERE idUser = ? AND typeConf = ?;";
-        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(deleteSQL)) {
-            stmt.setString(1, idUser);
-            stmt.setString(2, typeConf);
-            stmt.executeUpdate();
-        } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "configurations de registrar : opération en échec", e);
         }
     }
 }

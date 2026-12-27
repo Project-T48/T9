@@ -18,6 +18,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -46,6 +48,12 @@ final class FakeCloudflare implements AutoCloseable {
     final AtomicInteger attempts = new AtomicInteger();
     /** Vrai : la connexion se coupe à chaque écriture, sans réponse. */
     volatile boolean cutsWrites;
+    /** « POST AAAA », « PATCH A » : la prochaine écriture de ce genre se coupe avant d'arriver. Chacune sert une fois. */
+    final Set<String> lostRequests = ConcurrentHashMap.newKeySet();
+    /** De même, mais l'écriture est faite : seule sa réponse se perd. */
+    final Set<String> lostAnswers = ConcurrentHashMap.newKeySet();
+    /** La panne qui commence avec la prochaine coupure ; 0 : la zone reste lisible. */
+    volatile int outageAfterLoss;
     /** Une écriture attend ici, déjà faite dans la zone, avant de recevoir sa réponse. */
     volatile CountDownLatch answersWait;
 
@@ -90,7 +98,20 @@ final class FakeCloudflare implements AutoCloseable {
                 exchange.close();
                 return;
             }
-            final String write = write(exchange.getRequestMethod(), path, new JSONObject(body));
+            final JSONObject sent = new JSONObject(body);
+            final String kind = exchange.getRequestMethod() + " " + (sent.has("type") ? sent.getString("type") : recordAt(path).getString("type"));
+            if (lostRequests.remove(kind)) {
+                outage = outageAfterLoss;
+                exchange.close();
+                return;
+            }
+            final String write = write(exchange.getRequestMethod(), path, sent);
+            if (lostAnswers.remove(kind)) {
+                writes.add(write);
+                outage = outageAfterLoss;
+                exchange.close();
+                return;
+            }
             if (write == null) {
                 status = 400;
                 answer = new JSONObject("{\"success\":false,\"errors\":[{\"code\":81058,\"message\":\"refus de test\"}]}");
@@ -121,6 +142,10 @@ final class FakeCloudflare implements AutoCloseable {
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private JSONObject recordAt(String path) {
+        return record(zone.get(Integer.parseInt(path.substring(path.lastIndexOf('/') + 1))));
     }
 
     private JSONObject record(String line) {

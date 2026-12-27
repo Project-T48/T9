@@ -11,6 +11,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,8 +41,11 @@ public final class T9DomainEntries extends Composite<VerticalLayout> {
             getContent().add(EmptyState.builder(context.translate("T9PanelRegistrarsEmpty")).compact(true).build());
             return;
         }
+        // lus d'avance : une base en panne pendant l'affichage de la liste ferait tomber la page
+        final Map<String, String> names = new HashMap<>();
+        domains.forEach(idConf -> names.put(idConf, name(idConf)));
         final Select<String> domain = new Select<>();
-        domain.setItemLabelGenerator(this::name);
+        domain.setItemLabelGenerator(names::get);
         domain.addValueChangeListener(event -> {
             if (event.isFromClient() && event.getValue() != null) keep(event.getValue());
             show(event.getValue());

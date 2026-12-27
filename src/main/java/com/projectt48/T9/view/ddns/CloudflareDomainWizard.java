@@ -118,7 +118,7 @@ final class CloudflareDomainWizard extends Composite<VerticalLayout> {
         form.add(Callout.builder(Tone.WARNING, context.translate("T9PanelAddEntriesHelp")).build(), table);
         form.createMultiColumnRow(
                 PanelDialogs.action(context.translate("T9PanelAddBack"), ButtonClass.buttonGrey, steps::navigatePrevious),
-                PanelDialogs.action(context.translate("T9PanelAddNext"), ButtonClass.buttonBlue, steps::navigateNext));
+                PanelDialogs.action(context.translate("T9PanelAddNext"), ButtonClass.buttonBlue, () -> context.attempt(steps::navigateNext)));
         return form;
     }
 

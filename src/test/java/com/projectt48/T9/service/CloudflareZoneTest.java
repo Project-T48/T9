@@ -110,7 +110,7 @@ class CloudflareZoneTest {
 
         final CloudflareConfigService.Result result = cloudflare.reload(USER, idConf);
 
-        assertEquals(new ZoneChanges(List.of("new.exemple.test"), List.of("gone.exemple.test"), List.of()), result.changes());
+        assertEquals(new ZoneChanges(List.of("new.exemple.test"), List.of("gone.exemple.test"), List.of(), List.of()), result.changes());
         assertEquals(idWww, entry(idConf, "www.exemple.test").getIdSubDomain());
         assertTrue(entry(idConf, "www.exemple.test").isDomainVerified());
         assertFalse(entry(idConf, "off.exemple.test").isDomainVerified());
@@ -133,6 +133,41 @@ class CloudflareZoneTest {
 
         assertEquals(List.of("www.exemple.test"), cloudflare.reload(USER, idConf).changes().unfollowed());
         assertFalse(entry(idConf, "www.exemple.test").isDomainVerified());
+    }
+
+    @Test
+    void thePreferenceOfTheAccountOnlyAppliesToNewEntries() {
+        zone.addAll(List.of("AAAA six.exemple.test 2001:db8::6", "A both.exemple.test " + HOME, "AAAA both.exemple.test 2001:db8::1"));
+        final String idConf = added();
+        SettingService.updateSetting(USER, setting -> setting.setIpTypeVerify(IpSupport.IPV4));
+
+        assertTrue(cloudflare.reload(USER, idConf).changes().isEmpty(), "rien n'a bougé dans la zone");
+
+        assertTrue(entry(idConf, "six.exemple.test").isDomainVerified());
+        assertEquals(IpSupport.IPV6, entry(idConf, "six.exemple.test").getIpSupport());
+        assertEquals(IpSupport.IPV4_AND_IPV6, entry(idConf, "both.exemple.test").getIpSupport());
+
+        zone.addAll(List.of("AAAA newsix.exemple.test 2001:db8::7", "A newboth.exemple.test " + HOME, "AAAA newboth.exemple.test 2001:db8::1"));
+        assertEquals(new ZoneChanges(List.of("newboth.exemple.test"), List.of(), List.of(), List.of()), cloudflare.reload(USER, idConf).changes());
+        assertNull(entry(idConf, "newsix.exemple.test"));
+        assertEquals(IpSupport.IPV4, entry(idConf, "newboth.exemple.test").getIpSupport());
+        assertEquals(List.of(new RecordType("A", HOME)), entry(idConf, "newboth.exemple.test").getRecordTypeList());
+    }
+
+    @Test
+    void anEntryThatLosesOneOfItsTwoAddressesIsInTheSummary() {
+        zone.addAll(List.of("A www.exemple.test " + HOME, "A off.exemple.test " + HOME,
+                "AAAA www.exemple.test 2001:db8::1", "AAAA off.exemple.test 2001:db8::1"));
+        final String idConf = added();
+        follow(idConf, "off.exemple.test", false);
+        zone.removeLast();
+        zone.removeLast();
+
+        assertEquals(new ZoneChanges(List.of(), List.of(), List.of("www.exemple.test"), List.of()), cloudflare.reload(USER, idConf).changes());
+
+        assertTrue(entry(idConf, "www.exemple.test").isDomainVerified());
+        assertEquals(IpSupport.IPV4, entry(idConf, "www.exemple.test").getIpSupport());
+        assertTrue(cloudflare.reload(USER, idConf).changes().isEmpty(), "une seule fois");
     }
 
     @Test

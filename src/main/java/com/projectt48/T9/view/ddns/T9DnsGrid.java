@@ -184,6 +184,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
         final SpecSheet names = new SpecSheet();
         if (!changes.added().isEmpty()) names.add(context.translate("T9PanelDnsReloadAdded"), String.join(", ", changes.added()));
         if (!changes.removed().isEmpty()) names.add(context.translate("T9PanelDnsReloadRemoved"), String.join(", ", changes.removed()));
+        if (!changes.narrowed().isEmpty()) names.add(context.translate("T9PanelDnsReloadNarrowed"), String.join(", ", changes.narrowed()));
         if (!changes.unfollowed().isEmpty()) names.add(context.translate("T9PanelDnsReloadUnfollowed"), String.join(", ", changes.unfollowed()));
         PanelDialogs.open(context, context.translate("T9PanelDnsReloaded"), names);
     }
@@ -234,6 +235,7 @@ public final class T9DnsGrid extends Composite<VerticalLayout> implements Update
             case NOT_IN_ZONE -> context.translate("T9PanelDnsMissing").formatted(result.name());
             case NO_ADDRESS -> context.line("T9PanelDnsNoAddress", result.detail());
             case REFUSED -> context.line("T9PanelDnsRefused", result.detail());
+            case NO_ANSWER -> context.translate("T9PanelDnsNoAnswer").formatted(result.name());
             case BUSY -> context.translate("T9PanelDnsUpdateRunning");
             case ACCOUNT_INACTIVE -> inactive();
             case NOT_FOUND -> context.translate("otherSnackbarConfNoExist");

@@ -96,18 +96,24 @@ public class DnsListDataBase {
      * @throws IllegalStateException si l'écriture échoue
      */
     public void savePrimaryDomain(String idUser, String idConf, String namePrimaryDomain) {
+        try (Connection conn = getConnection()) {
+            savePrimaryDomain(conn, idUser, idConf, namePrimaryDomain);
+        } catch (SQLException e) {
+            throw new IllegalStateException("domaine " + idConf + " non enregistré : " + e.getMessage(), e);
+        }
+    }
+
+    static void savePrimaryDomain(Connection conn, String idUser, String idConf, String namePrimaryDomain) throws SQLException {
         String upsertSQL = """
                     MERGE INTO dnsPrimaryDomains (idConf, idUser, namePrimaryDomain)
                     KEY(idConf)
                     VALUES (?, ?, ?);
                 """;
-        try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(upsertSQL)) {
+        try (PreparedStatement pstmt = conn.prepareStatement(upsertSQL)) {
             pstmt.setString(1, idConf);
             pstmt.setString(2, idUser);
             pstmt.setString(3, namePrimaryDomain);
             pstmt.executeUpdate();
-        } catch (SQLException e) {
-            throw new IllegalStateException("domaine " + idConf + " non enregistré : " + e.getMessage(), e);
         }
     }
 
@@ -121,6 +127,14 @@ public class DnsListDataBase {
      * @throws IllegalStateException si l'écriture échoue : elle passait pour faite, avec une ligne de journal
      */
     public void saveDns(String idUser, String idDomain, DnsEntry dns) {
+        try (Connection conn = getConnection()) {
+            saveDns(conn, idUser, idDomain, dns);
+        } catch (SQLException e) {
+            throw new IllegalStateException("entrée " + dns.subDomainName + " non enregistrée : " + e.getMessage(), e);
+        }
+    }
+
+    static void saveDns(Connection conn, String idUser, String idDomain, DnsEntry dns) throws SQLException {
         String upsertSQL = """
                     MERGE INTO dnsConfigurations
                     (idUser, idDomain, idSubDomain, subDomainName, ipSupport, domainVerified, dateCreated, recordTypeList, extraFeatures, ttl, syncState, lastModified, lastSyncAt, lastError)
@@ -128,7 +142,7 @@ public class DnsListDataBase {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """;
 
-        try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(upsertSQL)) {
+        try (PreparedStatement pstmt = conn.prepareStatement(upsertSQL)) {
             pstmt.setString(1, idUser);
             pstmt.setString(2, idDomain);
             pstmt.setString(3, dns.idSubDomain);
@@ -156,8 +170,6 @@ public class DnsListDataBase {
             }
 
             pstmt.executeUpdate();
-        } catch (SQLException e) {
-            throw new IllegalStateException("entrée " + dns.subDomainName + " non enregistrée : " + e.getMessage(), e);
         }
     }
 
@@ -212,6 +224,9 @@ public class DnsListDataBase {
      * Récupère la liste des sous-domaines ET injecte le nom du domaine principal grâce à un LEFT JOIN.
      * Le domaine doit appartenir à l'utilisateur ; un domaine enregistré avant la colonne {@code idUser}
      * et sans entrée pour en hériter reste lisible.
+     *
+     * @throws IllegalStateException si la base ne répond pas — jamais une liste vide à la place : un
+     *                               rechargement y verrait une zone neuve, et ajouterait chaque entrée en double
      */
     public DnsList getDnsListByDomain(String idUser, String idDomain) {
         ArrayList<DnsEntry> list = new ArrayList<>();
@@ -276,7 +291,7 @@ public class DnsListDataBase {
                 }
             }
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "domaine " + idDomain + " illisible", e);
+            throw new IllegalStateException("domaine " + idDomain + " illisible : " + e.getMessage(), e);
         }
 
         dnsListContainer.setDnsList(list);
@@ -350,45 +365,19 @@ public class DnsListDataBase {
         dns.getInternalData().setLastError(rs.getString("lastError"));
     }
 
-    /**
-     * Supprime une configuration de domaine entière : toutes ses entrées pour l'utilisateur, puis le
-     * domaine principal s'il n'en porte plus aucune, dans une même transaction.
-     *
-     * @throws IllegalStateException si la suppression échoue ; rien n'est alors supprimé
-     */
-    public void deleteDomain(String idUser, String idDomain) {
-        final String deleteEntriesSQL = "DELETE FROM dnsConfigurations WHERE idDomain = ? AND idUser = ?;";
-        final String countSQL = "SELECT COUNT(*) FROM dnsConfigurations WHERE idDomain = ?;";
-        final String deletePrimarySQL = "DELETE FROM dnsPrimaryDomains WHERE idConf = ?;";
-
-        try (Connection conn = getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                try (PreparedStatement stmt = conn.prepareStatement(deleteEntriesSQL)) {
-                    stmt.setString(1, idDomain);
-                    stmt.setString(2, idUser);
-                    stmt.executeUpdate();
-                }
-                boolean remaining = true;
-                try (PreparedStatement stmt = conn.prepareStatement(countSQL)) {
-                    stmt.setString(1, idDomain);
-                    try (ResultSet rs = stmt.executeQuery()) {
-                        remaining = rs.next() && rs.getInt(1) > 0;
-                    }
-                }
-                if (!remaining) {
-                    try (PreparedStatement stmt = conn.prepareStatement(deletePrimarySQL)) {
-                        stmt.setString(1, idDomain);
-                        stmt.executeUpdate();
-                    }
-                }
-                conn.commit();
-            } catch (SQLException e) {
-                conn.rollback();
-                throw e;
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("domaine " + idDomain + " non supprimé : " + e.getMessage(), e);
+    /** Supprime les entrées d'un domaine pour ce compte, puis le domaine lui-même s'il n'en porte plus aucune. */
+    static void deleteDomain(Connection conn, String idUser, String idDomain) throws SQLException {
+        try (PreparedStatement entries = conn.prepareStatement("DELETE FROM dnsConfigurations WHERE idDomain = ? AND idUser = ?;");
+             PreparedStatement primary = conn.prepareStatement("""
+                     DELETE FROM dnsPrimaryDomains WHERE idConf = ?1 AND (idUser = ?2 OR idUser IS NULL)
+                       AND NOT EXISTS (SELECT 1 FROM dnsConfigurations d WHERE d.idDomain = ?1);
+                     """)) {
+            entries.setString(1, idDomain);
+            entries.setString(2, idUser);
+            entries.executeUpdate();
+            primary.setString(1, idDomain);
+            primary.setString(2, idUser);
+            primary.executeUpdate();
         }
     }
 
@@ -399,14 +388,20 @@ public class DnsListDataBase {
      * @throws IllegalStateException si la suppression échoue
      */
     public void deleteDns(String idUser, String idDomain, String idSubDomain) {
+        try (Connection conn = getConnection()) {
+            deleteDns(conn, idUser, idDomain, idSubDomain);
+        } catch (SQLException e) {
+            throw new IllegalStateException("entrée " + idSubDomain + " non supprimée : " + e.getMessage(), e);
+        }
+    }
+
+    static void deleteDns(Connection conn, String idUser, String idDomain, String idSubDomain) throws SQLException {
         final String deleteSQL = "DELETE FROM dnsConfigurations WHERE idDomain = ? AND idSubDomain = ? AND idUser = ?;";
-        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(deleteSQL)) {
+        try (PreparedStatement stmt = conn.prepareStatement(deleteSQL)) {
             stmt.setString(1, idDomain);
             stmt.setString(2, idSubDomain);
             stmt.setString(3, idUser);
             stmt.executeUpdate();
-        } catch (SQLException e) {
-            throw new IllegalStateException("entrée " + idSubDomain + " non supprimée : " + e.getMessage(), e);
         }
     }
 }

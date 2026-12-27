@@ -1,6 +1,6 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3, le troisième en 1.7.4. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3, le troisième en 1.7.4, le quatrième en 1.7.5. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
 Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, puis à la 3.5.1 avec la 1.7.0.
 
@@ -216,6 +216,14 @@ Fait en 1.7.4 (`ServerNetwork`, `ServiceAccount`, `ServiceInstaller`), d'après 
 - **T9 ne répond qu'à sa propre machine**, sauf réglage contraire dans la page « Serveur ». Le réglage demande une adresse IP, jamais un nom : le chercher dépendrait du réseau.
 - **Un seul serveur est cru sur HTTPS et sur l'adresse du visiteur** : celui que le réglage nomme. Vide, personne ne l'est.
 - **Le service n'a pas les droits de la machine.** Un nouveau dossier où T9 ou une bibliothèque écrit s'ajoute dans `ServiceAccount.dataFolders` et dans `src/main/dist/service`, sans quoi le service ne peut pas y écrire.
+
+### 13. Quand le réseau ou la base lâche
+
+Fait en 1.7.5 (`CloudflareEntryService`, `RegisterNormalisedService`, `DomainDataBase`), d'après les points A8, A9, A10 et A17 de `REVUE-T9.md`.
+
+- **Création.** Deux messages de plus. « Accepté en partie seulement » ferme la fenêtre et montre l'entrée avec la seule adresse acceptée. « Le registrar n'a pas répondu » laisse la fenêtre ouverte, avec ce qui a été saisi, pour réessayer.
+- **Rechargement.** Le résumé a une ligne de plus, « Suivies sur une seule adresse, l'autre n'existe plus ». Une entrée n'est annoncée comme retirée que si elle a vraiment quitté la zone.
+- **Base en panne.** Chaque écran affiche l'erreur au lieu d'une liste vide. Un titulaire voit une phrase simple, un exploitant voit la cause.
 
 ## Les lots
 

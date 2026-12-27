@@ -42,58 +42,6 @@ public class RegisterService {
         return invertedIndex;
     }
 
-    // les trois écritures sont des lectures-modifications-écritures de la même ligne : sans verrou, deux
-    // créations simultanées pour un même utilisateur perdaient l'une des deux configurations
-    public static synchronized void addIdConfToRegister(String idUser, String idConf, RegisterNormalised normalised) {
-        if (normalised == null || idConf == null || idConf.isEmpty() || idUser == null || idUser.isEmpty()) return;
-
-        HashMap<String, Register> configuration = loadRegisterConfiguration(idUser);
-        String idRegister = normalised.getValue().getIdRegister();
-        Register register;
-
-        if (configuration.containsKey(idRegister)) {
-            register = configuration.get(idRegister);
-            if (register != null) {
-                register.addListIdRegister(idConf); // Note : s'assurer que cette méthode gère les doublons internes
-            }
-        } else {
-            register = new Register();
-            register.setIdRegister(idRegister);
-            register.addListIdRegister(idConf);
-        }
-
-        // Sauvegarde ciblée de la ligne modifiée ou créée
-        repository.saveRegister(idUser, register);
-        // le moteur suit la nouvelle configuration sans attendre son redémarrage
-        UpdateService.getInstanceUpdateService().refreshDomains(idUser);
-    }
-
-    protected static synchronized void removeIdConfToRegister(String idUser, String idConf, RegisterNormalised normalised) {
-        if (normalised == null || idConf == null || idConf.isEmpty() || idUser == null || idUser.isEmpty()) return;
-
-        HashMap<String, Register> configuration = loadRegisterConfiguration(idUser);
-        String idRegister = normalised.getValue().getIdRegister();
-
-        if (configuration.containsKey(idRegister)) {
-            Register register = configuration.get(idRegister);
-            if (register != null) {
-                register.removeListIdDomain(idConf);
-                // Mise à jour de la ligne en base
-                repository.saveRegister(idUser, register);
-                UpdateService.getInstanceUpdateService().refreshDomains(idUser);
-            }
-        }
-    }
-
-    public static synchronized void removeIdRegister(String idUser, RegisterNormalised normalised) {
-        if (normalised == null || idUser == null || idUser.isEmpty()) return;
-
-        String idRegister = normalised.getValue().getIdRegister();
-        // Suppression ciblée via SQL
-        repository.deleteRegister(idUser, idRegister);
-        UpdateService.getInstanceUpdateService().refreshDomains(idUser);
-    }
-
     public static Register getConfigurationRegister(String idUser, @NotNull RegisterNormalised normalised) {
         if (normalised == null || idUser == null || idUser.isEmpty()) return null;
         HashMap<String, Register> configuration = loadRegisterConfiguration(idUser);

@@ -51,20 +51,17 @@ public class RegisterDataBase {
         }
     }
 
-    /** @throws IllegalStateException si l'écriture échoue */
-    public void saveRegister(String idUser, Register register) {
+    static void saveRegister(Connection conn, String idUser, Register register) throws SQLException {
         String upsertSQL = """
                     MERGE INTO registerConfigurations (idUser, idRegister, listIdConf)
                     KEY(idUser, idRegister)
                     VALUES (?, ?, ?);
                 """;
-        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(upsertSQL)) {
+        try (PreparedStatement stmt = conn.prepareStatement(upsertSQL)) {
             stmt.setString(1, idUser);
             stmt.setString(2, register.getIdRegister());
             stmt.setString(3, gson.toJson(register.getListIdConf()));
             stmt.executeUpdate();
-        } catch (SQLException e) {
-            throw new IllegalStateException("registrar " + register.getIdRegister() + " de " + idUser + " non enregistré : " + e.getMessage(), e);
         }
     }
 
@@ -91,17 +88,5 @@ public class RegisterDataBase {
             throw new IllegalStateException("registrars de " + idUser + " illisibles : " + e.getMessage(), e);
         }
         return map;
-    }
-
-    /** @throws IllegalStateException si la suppression échoue */
-    public void deleteRegister(String idUser, String idRegister) {
-        String deleteSQL = "DELETE FROM registerConfigurations WHERE idRegister = ? AND idUser = ?;";
-        try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(deleteSQL)) {
-            pstmt.setString(1, idRegister);
-            pstmt.setString(2, idUser);
-            pstmt.executeUpdate();
-        } catch (SQLException e) {
-            throw new IllegalStateException("registrar " + idRegister + " de " + idUser + " non supprimé : " + e.getMessage(), e);
-        }
     }
 }

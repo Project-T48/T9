@@ -6,6 +6,7 @@ import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
 import com.projectt48.T9.enums.IpSupport;
 import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.model.DnsEntry;
+import com.projectt48.T9.model.DnsList;
 import com.projectt48.T9.model.Register;
 import com.projectt48.T9.model.Setting;
 import com.projectt48.T9.records.EntryChange;
@@ -51,19 +52,18 @@ class AccountDataBaseTest {
         final String idConf = "conf-" + idUser;
         new ServiceUserDataBase().saveOrUpdateUser(idUser, Long.MAX_VALUE, UserServiceStatus.userEnabled);
         new SettingDataBase(idUser).saveVariable("updateFrequency", "MINUTELY");
-        new RegisterNormalisedDataBase().saveProviderConfig(idUser, idConf, "CloudFlare", Map.of("token", "jeton de " + idUser));
         final Register register = new Register();
         register.setIdRegister("registrar");
         register.addListIdRegister(idConf);
-        new RegisterDataBase().saveRegister(idUser, register);
 
-        final DnsListDataBase dns = new DnsListDataBase();
-        dns.savePrimaryDomain(idUser, idConf, idUser + ".test");
         final DnsEntry entry = new DnsEntry();
         entry.idSubDomain = "sub-" + idUser;
         entry.subDomainName = "www." + idUser + ".test";
         entry.ipSupport = IpSupport.IPV4_AND_IPV6;
-        dns.saveDns(idUser, idConf, entry);
+        final DnsList dns = new DnsList();
+        dns.setNameDomain(idUser + ".test");
+        dns.addDNS(entry);
+        new DomainDataBase().create(idUser, idConf, "CloudFlare", Map.of("token", "jeton de " + idUser), dns, register);
         new HistoryDataBase().insertChange(entry.idSubDomain, new EntryChange(idUser, entry.subDomainName, SyncState.SYNCED, "A → 192.0.2.1", 1));
     }
 

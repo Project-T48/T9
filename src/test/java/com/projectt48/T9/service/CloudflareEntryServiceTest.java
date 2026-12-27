@@ -127,6 +127,54 @@ class CloudflareEntryServiceTest {
         assertEquals(1, DnsConfigurationService.getAllConfigurationDNS(USER, idConf).getDnsList().size());
     }
 
+    // ---------------------------------------------------------------- créer, le réseau coupé
+
+    @Test
+    void aCutKeepsWhatWasAlreadyAccepted() {
+        final String idConf = added();
+        cloudflare.lostRequests.add("POST AAAA");
+        cloudflare.outageAfterLoss = 503;
+
+        assertEquals(new Result(Outcome.PARTIAL, "vpn.exemple.test", "AAAA : aucune réponse"), create(idConf, "vpn", IpSupport.IPV4_AND_IPV6));
+
+        final DnsEntry vpn = entry(USER, idConf, "vpn.exemple.test");
+        assertTrue(vpn.isDomainVerified());
+        assertEquals(IpSupport.IPV4, vpn.getIpSupport());
+        assertEquals(List.of(new RecordType("A", V4)), vpn.getRecordTypeList());
+        assertEquals(List.of("A créé → " + V4), HistoryService.changes(USER, 10).stream().map(EntryChange::detail).toList());
+    }
+
+    @Test
+    void aLostAnswerIsReadBackFromTheZone() {
+        final String idConf = added();
+        cloudflare.lostAnswers.add("POST A");
+
+        assertEquals(new Result(Outcome.DONE, "vpn.exemple.test", ""), create(idConf, "vpn", IpSupport.IPV4_AND_IPV6));
+
+        assertEquals(List.of("POST A vpn.exemple.test " + V4 + " 1 false", "POST AAAA vpn.exemple.test " + V6 + " 1 false"), cloudflare.writes);
+        assertEquals(List.of(new RecordType("A", V4), new RecordType("AAAA", V6)), entry(USER, idConf, "vpn.exemple.test").getRecordTypeList());
+    }
+
+    @Test
+    void aCutBeforeAnythingFollowsNothingAndAsksForNothingMore() {
+        final String idConf = added();
+        cloudflare.lostRequests.add("POST A");
+        cloudflare.outageAfterLoss = 503;
+
+        assertEquals(new Result(Outcome.NO_ANSWER, "vpn.exemple.test", "A : aucune réponse ; AAAA : non demandé"),
+                create(idConf, "vpn", IpSupport.IPV4_AND_IPV6));
+
+        assertEquals(1, cloudflare.attempts.get());
+        assertNull(entry(USER, idConf, "vpn.exemple.test"));
+        assertEquals(List.of(), HistoryService.changes(USER, 10));
+
+        cloudflare.outage = 0;
+        cloudflare.lostRequests.add("POST A");
+        cloudflare.outageAfterLoss = 0;
+        assertEquals(new Result(Outcome.REFUSED, "vpn.exemple.test", "A : aucune réponse, rien n'a été créé"), create(idConf, "vpn", IpSupport.IPV4));
+        assertEquals(Outcome.DONE, create(idConf, "vpn", IpSupport.IPV4).outcome(), "un nouvel essai passe");
+    }
+
     // ---------------------------------------------------------------- recréer
 
     @Test
@@ -163,6 +211,24 @@ class CloudflareEntryServiceTest {
         cloudflare.zone.clear();
         assertEquals(Outcome.NOT_IN_ZONE, CloudflareEntryService.change(USER, idConf, www, 600, false).outcome());
         assertTrue(entry(USER, idConf, "www.exemple.test").isProxied(), "rien n'a changé chez Cloudflare, ni ici");
+    }
+
+    @Test
+    void aSettingWhoseAnswerIsLostIsAskedAgain() {
+        cloudflare.zone.addAll(List.of("A www.exemple.test " + V4, "AAAA www.exemple.test " + V6));
+        final String idConf = added();
+        cloudflare.lostAnswers.add("PATCH A");
+
+        assertEquals(Outcome.DONE, CloudflareEntryService.change(USER, idConf, entry(USER, idConf, "www.exemple.test"), 600, false).outcome());
+
+        assertEquals(List.of("PATCH A 600 false", "PATCH A 600 false", "PATCH AAAA 600 false"), cloudflare.writes);
+        assertEquals(600, entry(USER, idConf, "www.exemple.test").getTtl());
+
+        cloudflare.lostRequests.add("PATCH AAAA");
+        cloudflare.outageAfterLoss = 503;
+        assertEquals(new Result(Outcome.PARTIAL, "www.exemple.test", "AAAA : HTTP 503"),
+                CloudflareEntryService.change(USER, idConf, entry(USER, idConf, "www.exemple.test"), 120, false));
+        assertEquals(600, entry(USER, idConf, "www.exemple.test").getTtl(), "un réglage à moitié passé n'est pas annoncé comme fait");
     }
 
     @Test

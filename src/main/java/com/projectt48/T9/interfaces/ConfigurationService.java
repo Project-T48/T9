@@ -60,18 +60,9 @@ public interface ConfigurationService<T> {
     }
 
     /**
-     * Sauvegarde via le gestionnaire SQL générique.
-     */
-    default void setConfiguration(String idUser, @NotNull String idConf, @NotNull T conf) throws Exception {
-        try {
-            SQL_MANAGER.saveProviderConfig(idUser, idConf, getTargetRegisterId(), conf);
-        } catch (Exception e) {
-            throw new Exception("Erreur lors de la sauvegarde de la configuration ID: " + idConf, e);
-        }
-    }
-
-    /**
-     * Récupération et désérialisation via le gestionnaire SQL générique.
+     * Récupération et désérialisation via le gestionnaire SQL générique ; {@code null} si elle n'existe pas.
+     *
+     * @throws IllegalStateException si la base ne répond pas
      */
     default T getConfiguration(@NotNull String idUser, @NotNull String idConf) {
         return SQL_MANAGER.getProviderConfig(idUser, idConf, getModelClass());
