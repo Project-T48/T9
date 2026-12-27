@@ -1,6 +1,6 @@
 # Essais réels de T9
 
-À faire avec T9 1.7.7 ou plus récent. Les tests automatiques et les essais sur une copie locale passent ; ce qui suit demande un vrai service, une autre machine ou vos droits d'administrateur.
+À faire avec T9 1.7.8 ou plus récent. Les tests automatiques et les essais sur une copie locale passent ; ce qui suit demande un vrai service, une autre machine ou vos droits d'administrateur.
 
 Avant de commencer : prenez un nom sans importance (`essai.votredomaine.fr`), et faites une sauvegarde (**Base de données**, **Sauvegardes**, « Sauvegarder maintenant »).
 

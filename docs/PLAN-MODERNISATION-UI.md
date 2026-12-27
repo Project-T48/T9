@@ -1,8 +1,8 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3, le troisième en 1.7.4, le quatrième en 1.7.5, le cinquième en 1.7.6, le sixième et dernier en 1.7.7. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3, le troisième en 1.7.4, le quatrième en 1.7.5, le cinquième en 1.7.6, le sixième et dernier en 1.7.7. La 1.7.8 passe à vaadinUi 3.6.0. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
-Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, puis à la 3.5.1 avec la 1.7.0.
+Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, à la 3.5.1 avec la 1.7.0, puis à la 3.6.0 avec la 1.7.8.
 
 ## Comment la revue a été faite
 
@@ -240,10 +240,11 @@ Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
 
 ## Points d'attention
 
-- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page et hauteur des tableaux en 1.4.0 ; retrait des contournements avec vaadinUi 3.4.0 en 1.5.0 ; téléchargement, CSV, période et import d'un instantané en 1.6.0, avec `SnapshotService` ; rôle `USER` d'`AppPanelBase`, `forOperators` et `reason` de `PanelContext`, textes d'`ImportRow` en 1.7.0 ; choix gardés dans l'adresse en 1.7.1) est à reporter là-bas ; le reste va dans `view/admin`.
+- **`view/panel` est partagé.** `globalEncrypt-vaadin` (Prism v2, dans `prism-project`) a sa copie de `AppPanelBase`, comme les anciens `globalEncryptPrism`. Ce qui change ici de façon générique (adresses en 1.2.5 ; icônes, densité, textes des tableaux et noms en 1.3.0 ; `PanelEntry`, adresse de chaque page et hauteur des tableaux en 1.4.0 ; retrait des contournements avec vaadinUi 3.4.0 en 1.5.0 ; téléchargement, CSV, période et import d'un instantané en 1.6.0, avec `SnapshotService` ; rôle `USER` d'`AppPanelBase`, `forOperators` et `reason` de `PanelContext`, textes d'`ImportRow` en 1.7.0 ; choix gardés dans l'adresse en 1.7.1 ; `PanelContext.title`, de second niveau, en 1.7.8) est à reporter là-bas ; le reste va dans `view/admin`.
 - **`prod.bundle` suit la version de Vaadin.** Régénéré en 1.2.5 pour la 25.4.1. Après une montée de version, il faut le régénérer, sinon chaque construction de production recompile l'interface.
 - **vaadinUi 3.4.0** (1.5.0) comble les limites trouvées aux lots 1 et 2, et T9 n'a plus aucun de leurs contournements. Une version plus ancienne ne convient plus : T9 emploie `setAutoHeight`, `addComponentColumn` avec texte de recherche, `setContentFirst` et `LABEL_REVEAL`.
 - **vaadinUi 3.5.1** (1.7.0) donne au bouton d'`ImportRow` un texte et un nom pour un lecteur d'écran, que T9 traduit, et garde à sa place une colonne figée à droite. Les boutons d'une entrée DNS restent donc visibles sans faire défiler ; sur un téléphone, ils sont l'un sous l'autre pour laisser voir le nom, et l'état vient juste après lui.
+- **vaadinUi 3.6.0** (1.7.8) donne à chaque champ d'un formulaire le nom de son libellé, pour un lecteur d'écran, et `createTitle` accepte un niveau de titre. Un champ sans libellé à l'écran doit encore recevoir son nom de T9 (`setAriaLabel`), comme les cases des tableaux.
 - **`Details` n'est pas dans `prod.bundle`.** Depuis la page des versions, chaque construction de production recompile donc l'interface. vaadinUi doit combler cette limite ; `prod.bundle` n'est pas régénéré d'ici là.
 - **Tester sans risque** : `ProgramData` et `T9_DATA_DIR` vers un dossier jetable, port en argument, entrées DNS décochées. Rien ne part alors vers Cloudflare.
 

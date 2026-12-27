@@ -51,8 +51,8 @@ public final class T9SettingsForm extends Composite<VerticalLayout> {
         final FormComponent form = new FormComponent(LabelPosition.ASIDE);
 
         // --- adresse IP publique
-        final TextField ipV4 = readOnly(context.translate("settingSearchIPv4"));
-        final TextField ipV6 = readOnly(context.translate("settingSearchIPv6"));
+        final TextField ipV4 = readOnly("IPv4", "settingSearchIPv4");
+        final TextField ipV6 = readOnly("IPv6", "settingSearchIPv6");
         final UI ui = UI.getCurrent();
         PublicIpLookup.start(ui, idUser, true, found -> ipV4.setValue(found != null ? found : context.translate("settingNoIPv4")));
         PublicIpLookup.start(ui, idUser, false, found -> ipV6.setValue(found != null ? found : context.translate("settingNoIPv6")));
@@ -124,11 +124,13 @@ public final class T9SettingsForm extends Composite<VerticalLayout> {
         return select;
     }
 
-    private static TextField readOnly(String placeholder) {
+    /** Une adresse publique, sans libellé à l'écran : un lecteur d'écran, lui, dit laquelle. */
+    private TextField readOnly(String family, String searchingKey) {
         final TextField field = new TextField();
+        field.setAriaLabel(context.line("T9PanelOverviewAddress", family));
         field.setWidthFull();
         field.setReadOnly(true);
-        field.setValue(placeholder);
+        field.setValue(context.translate(searchingKey));
         return field;
     }
 }
