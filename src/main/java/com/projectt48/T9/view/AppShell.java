@@ -12,5 +12,11 @@ public class AppShell implements AppShellConfigurator, HasBaseStyle {
     public void configurePage(AppShellSettings settings) {
         // 1. Configuration du Viewport de base
         settings.setViewport("width=device-width, initial-scale=1");
+        // 2. L'icône de l'onglet : le globe et « T9 », sans la flèche ni « DDNS », illisibles à cette taille
+        for (int size : new int[]{16, 32, 48}) {
+            settings.addFavIcon("icon", "icons/t9-onglet-" + size + ".png", size + "x" + size);
+        }
+        // celle d'un téléphone qui garde T9 sur son écran d'accueil
+        settings.addFavIcon("apple-touch-icon", "icons/t9-192.png", "192x192");
     }
 }

@@ -43,7 +43,10 @@ class DependenciesTest {
         for (Loaded loaded : Dependencies.loaded()) {
             read.put(loaded.dependency().coordinates(), String.valueOf(loaded.version()));
         }
-        assertEquals(pom(), read);
+        final Map<String, String> expected = pom();
+        // construit avec -Pproduction, T9 n'a pas les outils de développement de Vaadin
+        if (getClass().getResource("/com/vaadin/base/devserver/ServerInfo.class") == null) expected.put("com.vaadin:vaadin-dev", "null");
+        assertEquals(expected, read);
     }
 
     @Test

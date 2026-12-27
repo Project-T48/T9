@@ -26,6 +26,7 @@ import com.vaadin.flow.component.HtmlComponent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
 import jakarta.servlet.http.HttpSession;
 
@@ -63,11 +64,19 @@ public final class SiteFrame {
         end.add(VaadinMenu.create());
 
         final SiteHeader header = new SiteHeader("T9", items(session, idUser))
+                .setLogo(logo())
                 .setEndComponent(end)
                 .setLabel(SiteHeader.LABEL_NAVIGATION, t("UiNavigation"))
                 .setLabel(SiteHeader.LABEL_TOGGLE, t("UiToggleMenu"));
         header.addAttachListener(event -> connectionTexts(event.getUI()));
         return header;
+    }
+
+    /** Sans texte de remplacement : le nom, à côté, le dit déjà. */
+    private static Image logo() {
+        final Image logo = new Image("icons/t9-40.png", "");
+        logo.getElement().setAttribute("srcset", "icons/t9-80.png 2x");
+        return logo;
     }
 
     public static SiteFooter footer() {
