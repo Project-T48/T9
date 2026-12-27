@@ -1,6 +1,6 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
 Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, puis à la 3.5.1 avec la 1.7.0.
 
@@ -200,6 +200,14 @@ Fait en 1.7.2 (`UserClock`, `UpdateService`), d'après les points A1 à A3 de `R
 - **Une base illisible ne fait oublier aucun compte** : la lecture lève, et le moteur recommence une minute après.
 - **Un nom à plusieurs adresses est partagé entre plusieurs serveurs** : T9 ne change que l'adresse que cette machine a eue, d'après `HistoryService`, et n'écrit rien s'il ne la reconnaît pas.
 - **Le gel de la grille et la barre suivent l'attente en cours** (`Countdown.totalSeconds`), pas la fréquence, qui reste affichée dans la page du moteur.
+
+### 11. Arrêter, attendre, prévenir
+
+Fait en 1.7.3 (`EngineWork`, `CloudflareZone`, `ServiceUserService`), d'après les points A5, A6, A7 et A11 de `REVUE-T9.md`.
+
+- **Tout travail du moteur est déclaré dans `EngineWork`** : cycle, mise à jour demandée, écriture chez un registrar. Un domaine n'en a qu'un à la fois. Une restauration (`whileNothingRuns`), l'effacement d'un compte (`forget`) et l'arrêt de T9 (`shutDown`) y attendent la fin de ce qui est en cours. Un nouveau travail long doit y passer aussi.
+- **Un registrar ouvre une zone** (`ConfigurationService.openZone`) et met à jour ses entrées une à une. Un nouveau registrar choisit lui-même s'il lit la zone en une fois.
+- **L'échéance d'un compte s'annonce deux fois, puis le jour même.** `userService.lastNotice` retient la dernière annonce faite.
 
 ## Les lots
 

@@ -1,11 +1,10 @@
 package com.projectt48.T9.view.ddns;
 
-import com.projectt48.T10.api.Accounts;
 import com.projectt48.T9.configstore.ConfigStore;
-import com.projectt48.T9.context.AccountBootstrap;
 import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.records.ServiceUser;
 import com.projectt48.T9.service.ServiceUserService;
+import com.projectt48.T9.service.UserLifecycleService;
 import com.projectt48.T9.view.panel.PanelContext;
 import com.projectt48.vaadinUi.components.gridtable.GridTable;
 import com.vaadin.flow.component.select.Select;
@@ -37,11 +36,7 @@ public final class T9Names {
 
     /** Le nom du compte dans T10 ; son identifiant si T10 ne le connaît pas ou ne répond pas. */
     public static String user(String idUser) {
-        try {
-            return Accounts.getUsername(AccountBootstrap.realmId(), idUser);
-        } catch (RuntimeException unavailable) {
-            return idUser;
-        }
+        return UserLifecycleService.username(idUser);
     }
 
     /**

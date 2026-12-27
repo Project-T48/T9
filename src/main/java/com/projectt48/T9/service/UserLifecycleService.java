@@ -3,6 +3,7 @@ package com.projectt48.T9.service;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.projectt48.T10.api.Accounts;
 import com.projectt48.T10.api.Admin;
 import com.projectt48.T10.records.UserSearchResult;
 import com.projectt48.T9.context.AccountBootstrap;
@@ -15,7 +16,6 @@ import com.projectt48.logFacility.LogAPI;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -80,17 +80,15 @@ public class UserLifecycleService {
     }
 
     /**
-     * Efface tout ce que T9 garde d'un compte, puis le retire du moteur. La base d'abord : si elle refuse,
-     * rien n'a changé et le compte continue comme avant.
+     * Efface tout ce que T9 garde d'un compte et le retire du moteur, une fois terminé ce que celui-ci faisait
+     * pour lui.
      *
-     * @throws IllegalStateException si l'effacement échoue
+     * @throws IllegalStateException si l'effacement échoue ; rien n'a alors changé et le compte continue comme avant
      */
     public static void eraseUser(String idUser) {
         if (idUser == null || idUser.isEmpty()) return;
 
-        final int deleted = new AccountDataBase().deleteAccount(idUser);
-        engine.stopUserClock(idUser);
-        engine.setActiveDomains(idUser, true, List.of());
+        final int deleted = engine.forget(idUser, () -> new AccountDataBase().deleteAccount(idUser));
         LogAPI.info(CHANNEL, "compte " + idUser + " effacé de T9 : " + deleted + " lignes");
     }
 
@@ -107,6 +105,15 @@ public class UserLifecycleService {
         export.addProperty("idUser", idUser);
         export.add("data", new AccountDataBase().readAccount(idUser));
         return READABLE.toJson(export);
+    }
+
+    /** Le nom du compte dans T10 ; son identifiant si T10 ne le connaît pas ou ne répond pas. */
+    public static String username(String idUser) {
+        try {
+            return Accounts.getUsername(AccountBootstrap.realmId(), idUser);
+        } catch (RuntimeException unavailable) {
+            return idUser;
+        }
     }
 
     /**

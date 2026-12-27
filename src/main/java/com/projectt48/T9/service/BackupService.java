@@ -129,25 +129,23 @@ public final class BackupService {
     }
 
     /**
-     * Remplace tout le contenu de la base. Le moteur DDNS s'arrête pendant l'opération et repart s'il tournait.
+     * Remplace tout le contenu de la base. Le moteur DDNS s'arrête pendant l'opération et repart s'il tournait ;
+     * ce qu'il avait commencé se termine d'abord, et se retrouve dans la sauvegarde de l'état précédent.
      *
      * @throws UnreadableBackupException si le fichier ne se relit pas ; la base n'a alors pas été touchée
      */
     public static synchronized void restore(Path file, String actor) {
         final Path source = known(file);
         check(source);
-        final Path before = create(Origin.BEFORE_RESTORE, actor);
-        final UpdateService engine = UpdateService.getInstanceUpdateService();
-        final boolean running = engine.isServiceRunning();
-        if (running) engine.stop();
-        try {
-            DbParam.restoreFrom(source);
-        } catch (SQLException e) {
-            throw new IllegalStateException(e.getMessage() + " — " + undo(before), e);
-        } finally {
-            if (running) engine.startForEnabledUsers();
-        }
-        audit(actor, "h2.restore", source.getFileName() + " ; état précédent : " + before.getFileName());
+        UpdateService.getInstanceUpdateService().whileNothingRuns(() -> {
+            final Path before = create(Origin.BEFORE_RESTORE, actor);
+            try {
+                DbParam.restoreFrom(source);
+            } catch (SQLException e) {
+                throw new IllegalStateException(e.getMessage() + " — " + undo(before), e);
+            }
+            audit(actor, "h2.restore", source.getFileName() + " ; état précédent : " + before.getFileName());
+        });
     }
 
     public static synchronized void delete(Path file, String actor) {

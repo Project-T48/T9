@@ -1,9 +1,12 @@
 package com.projectt48.T9.service;
 
 import com.projectt48.T9.db.DbParam;
+import com.projectt48.T9.db.ServiceUserDataBase;
+import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
 import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.records.AlertSetting;
+import com.projectt48.T9.records.EntryChange;
 import com.projectt48.T9.service.AlertService.Delivery;
 import com.sun.net.httpserver.HttpServer;
 import org.json.JSONObject;
@@ -15,13 +18,19 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,8 +41,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Ce que reçoit un webhook, tenu ici par un serveur local. */
 class AlertServiceTest {
 
+    private static final long DAY = Duration.ofDays(1).toMillis();
     private static final List<Duration> RETRIES = AlertService.retries;
     private static final Object TEXTS = AlertService.texts;
+    private static final UnaryOperator<String> NAMES = AlertService.accountNames;
 
     private final BlockingQueue<JSONObject> received = new LinkedBlockingQueue<>();
     /** Les réponses à donner, dans l'ordre ; ensuite 204. */
@@ -43,8 +54,9 @@ class AlertServiceTest {
     @BeforeEach
     void someoneToTell() throws IOException {
         assertTrue(DbParam.jdbcUrl().replace('\\', '/').contains("/target/program-data/"), DbParam.jdbcUrl());
-        AlertService.texts = (key, locale) -> key.startsWith("T9PanelAlertText") && !key.endsWith("Test") && !key.contains("Backup") ? key + " %d" : key;
+        AlertService.texts = (key, locale) -> key.startsWith("T9PanelAlertText") && !key.endsWith("Test") && !key.endsWith("Help") && !key.contains("Backup") ? key + " %d" : key;
         AlertService.retries = List.of(Duration.ofMillis(20), Duration.ofMillis(20));
+        AlertService.accountNames = idUser -> "nom de " + idUser;
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
             received.add(new JSONObject(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
@@ -62,6 +74,7 @@ class AlertServiceTest {
         AlertService.remove();
         server.stop(0);
         AlertService.retries = RETRIES;
+        AlertService.accountNames = NAMES;
         AlertService.texts = (java.util.function.BiFunction<String, java.util.Locale, String>) TEXTS;
     }
 
@@ -90,6 +103,50 @@ class AlertServiceTest {
         changed("conf", "www.test", SyncState.PENDING, SyncState.SYNCED, null);
         AlertService.domainFinished("conf");
         assertNone();
+    }
+
+    @Test
+    void anAccountNobodySignsInToIsAnnouncedTwiceThenStopped() throws InterruptedException, SQLException {
+        final long end = Instant.parse("2027-06-27T10:00:00Z").toEpochMilli();
+        accounts(Map.of("alice", end, "bob", end + 400 * DAY));
+
+        assertEquals(List.of("alice", "bob"), activeAt(end - 30 * DAY - 1));
+        assertNone();
+        assertEquals(List.of("alice", "bob"), activeAt(end - 30 * DAY));
+        final JSONObject first = next();
+        assertEquals("accounts", first.getString("event"));
+        assertEquals("T9PanelAlertTextExpiring 1\n- nom de alice : 27 juin 2027\nT9PanelAlertTextExpiringHelp", first.getString("text"));
+        assertEquals("2027-06-27T10:00:00Z", first.getJSONArray("expiring").getJSONObject(0).getString("expiresAt"));
+
+        activeAt(end - 29 * DAY);
+        activeAt(end - 8 * DAY);
+        assertNone();
+        activeAt(end - 7 * DAY);
+        assertTrue(next().getString("text").startsWith("T9PanelAlertTextExpiring 1"));
+        activeAt(end - 1);
+        assertNone();
+
+        assertEquals(List.of("bob"), activeAt(end));
+        assertEquals("T9PanelAlertTextStopped 1\n- nom de alice : 27 juin 2027\nT9PanelAlertTextStoppedHelp", next().getString("text"));
+        assertEquals(List.of(new EntryChange("alice", EntryChange.WHOLE_ACCOUNT, SyncState.STOPPED, null, end)), HistoryService.changes("alice", 10));
+        assertEquals(UserServiceStatus.userDisabledDelay, ServiceUserService.getUserStatus("alice"));
+        activeAt(end + DAY);
+        assertNone();
+    }
+
+    @Test
+    void anAccountExtendedByASignInIsAnnouncedAgainTheNextTime() throws InterruptedException, SQLException {
+        final long end = Instant.parse("2027-06-27T10:00:00Z").toEpochMilli();
+        accounts(Map.of("alice", end));
+        activeAt(end - 3 * DAY);
+        assertTrue(next().getString("text").startsWith("T9PanelAlertTextExpiring 1"));
+
+        new ServiceUserDataBase().saveOrUpdateUser("alice", end + 180 * DAY, UserServiceStatus.userEnabled);
+        assertEquals(List.of("alice"), activeAt(end));
+        assertNone();
+        activeAt(end + 160 * DAY);
+
+        assertTrue(next().getString("text").startsWith("T9PanelAlertTextExpiring 1"));
     }
 
     @Test
@@ -148,6 +205,20 @@ class AlertServiceTest {
     }
 
     // ----------------------------------------------------------------
+
+    /** Les seuls comptes du service, avec leur échéance. */
+    private static void accounts(Map<String, Long> ends) throws SQLException {
+        final ServiceUserDataBase users = new ServiceUserDataBase();
+        try (Connection conn = DbParam.getConnection(); Statement stmt = conn.createStatement()) {
+            stmt.execute("DELETE FROM userService");
+            stmt.execute("DELETE FROM dnsHistory");
+        }
+        ends.forEach((idUser, end) -> users.saveOrUpdateUser(idUser, end, UserServiceStatus.userEnabled));
+    }
+
+    private static List<String> activeAt(long now) {
+        return ServiceUserService.updateAndGetListUserEnable(now).stream().sorted().toList();
+    }
 
     private static void changed(String idConf, String name, SyncState before, SyncState after, String detail) {
         final DnsEntry entry = new DnsEntry();

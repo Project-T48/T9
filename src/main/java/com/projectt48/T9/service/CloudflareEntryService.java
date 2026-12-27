@@ -189,10 +189,11 @@ public final class CloudflareEntryService {
     // ----------------------------------------------------------------
 
     private static Result write(String idUser, String idConf, String name, Write write) {
-        if (ServiceUserService.getUserStatus(idUser) != UserServiceStatus.userEnabled) return Result.of(Outcome.ACCOUNT_INACTIVE, name);
-        final CloudflareConf conf = new CloudflareConfigService().getConfiguration(idUser, idConf);
-        if (conf == null) return Result.of(Outcome.NOT_FOUND, name);
-        return UpdateService.getInstanceUpdateService().whileIdle(idConf, () -> {
+        return UpdateService.getInstanceUpdateService().whileIdle(idUser, idConf, () -> {
+            // lus ici : un compte effacé juste avant n'écrit plus rien
+            if (ServiceUserService.getUserStatus(idUser) != UserServiceStatus.userEnabled) return Result.of(Outcome.ACCOUNT_INACTIVE, name);
+            final CloudflareConf conf = new CloudflareConfigService().getConfiguration(idUser, idConf);
+            if (conf == null) return Result.of(Outcome.NOT_FOUND, name);
             try {
                 return write.in(conf);
             } catch (RuntimeException e) {

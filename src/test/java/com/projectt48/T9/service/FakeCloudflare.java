@@ -18,6 +18,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -36,6 +40,14 @@ final class FakeCloudflare implements AutoCloseable {
     Predicate<String> refused = write -> false;
     /** Le code que toute demande reçoit pendant une panne ; 0 sinon. */
     int outage;
+    /** Les lectures d'enregistrements reçues. */
+    final AtomicInteger reads = new AtomicInteger();
+    /** Les écritures reçues, abouties ou non. */
+    final AtomicInteger attempts = new AtomicInteger();
+    /** Vrai : la connexion se coupe à chaque écriture, sans réponse. */
+    volatile boolean cutsWrites;
+    /** Une écriture attend ici, déjà faite dans la zone, avant de recevoir sa réponse. */
+    volatile CountDownLatch answersWait;
 
     private final HttpServer server;
 
@@ -48,6 +60,7 @@ final class FakeCloudflare implements AutoCloseable {
             stmt.execute("DELETE FROM dnsHistory");
         }
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/zones/zone1", this::answer);
         server.start();
         CloudflareHttpClient.zonesUrl = "http://127.0.0.1:" + server.getAddress().getPort() + "/zones/";
@@ -72,6 +85,11 @@ final class FakeCloudflare implements AutoCloseable {
         } else if (path.endsWith("/zone1")) {
             answer.put("result", new JSONObject().put("name", "exemple.test"));
         } else if (!exchange.getRequestMethod().equals("GET")) {
+            attempts.incrementAndGet();
+            if (cutsWrites) {
+                exchange.close();
+                return;
+            }
             final String write = write(exchange.getRequestMethod(), path, new JSONObject(body));
             if (write == null) {
                 status = 400;
@@ -80,7 +98,9 @@ final class FakeCloudflare implements AutoCloseable {
                 writes.add(write);
                 answer.put("result", new JSONObject());
             }
+            await(answersWait);
         } else {
+            reads.incrementAndGet();
             final String name = query != null && query.startsWith("name=")
                     ? URLDecoder.decode(query.substring(5), StandardCharsets.UTF_8) : null;
             answer.put("result", new JSONArray(zone.stream()
@@ -92,6 +112,15 @@ final class FakeCloudflare implements AutoCloseable {
         exchange.sendResponseHeaders(status, bytes.length);
         exchange.getResponseBody().write(bytes);
         exchange.close();
+    }
+
+    private static void await(CountDownLatch latch) {
+        if (latch == null) return;
+        try {
+            latch.await(20, TimeUnit.SECONDS);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private JSONObject record(String line) {

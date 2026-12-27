@@ -6,6 +6,7 @@ import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.records.AlertSetting;
+import com.projectt48.T9.records.ServiceUser;
 import com.projectt48.logFacility.LogAPI;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,7 +18,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -26,10 +32,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * Prévient hors de T9, par un appel à l'adresse choisie (webhook), quand une entrée DNS ou la sauvegarde
- * planifiée se met à échouer, et quand elle se rétablit.
+ * planifiée se met à échouer, et quand elle se rétablit ; et quand un compte va s'arrêter, faute de connexion.
  *
  * <p>Un message par domaine et par passage du moteur, pas un par entrée : un jeton révoqué fait échouer
  * toute une zone d'un coup. Une panne qui dure ne se répète pas.
@@ -57,6 +64,8 @@ public final class AlertService {
     static List<Duration> retries = List.of(Duration.ofSeconds(30), Duration.ofMinutes(5));
     /** Les textes viennent de T10, absent des tests. */
     static BiFunction<String, Locale, String> texts = (key, locale) -> I18n.translate(I18n.Bundle.general, key, locale);
+    /** Les noms des comptes aussi. */
+    static UnaryOperator<String> accountNames = UserLifecycleService::username;
 
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1).connectTimeout(TIMEOUT).build();
@@ -143,6 +152,27 @@ public final class AlertService {
             }
             return message("dns", String.join("\n", lines)).put("failed", describe(failed)).put("recovered", describe(recovered));
         });
+    }
+
+    /** Des comptes vont s'arrêter, ou viennent de le faire, parce que personne ne s'y connecte plus. */
+    static void accountsExpiring(List<ServiceUser> expiring, List<ServiceUser> stopped) {
+        if (expiring.isEmpty() && stopped.isEmpty()) return;
+        announce(locale -> {
+            final DateTimeFormatter date = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).withZone(ZoneId.systemDefault());
+            final List<String> lines = new ArrayList<>();
+            addAccounts(lines, expiring, "T9PanelAlertTextExpiring", "T9PanelAlertTextExpiringHelp", locale, date);
+            addAccounts(lines, stopped, "T9PanelAlertTextStopped", "T9PanelAlertTextStoppedHelp", locale, date);
+            return message("accounts", String.join("\n", lines)).put("expiring", describeAccounts(expiring)).put("stopped", describeAccounts(stopped));
+        });
+    }
+
+    private static void addAccounts(List<String> lines, List<ServiceUser> users, String title, String help, Locale locale, DateTimeFormatter date) {
+        if (users.isEmpty()) return;
+        lines.add(text(title, locale).formatted(users.size()));
+        users.stream().sorted(Comparator.comparing(ServiceUser::expiresAt)).limit(LISTED)
+                .forEach(user -> lines.add("- " + accountNames.apply(user.idUser()) + " : " + date.format(Instant.ofEpochMilli(user.expiresAt()))));
+        if (users.size() > LISTED) lines.add(text("T9PanelAlertTextMore", locale).formatted(users.size() - LISTED));
+        lines.add(text(help, locale));
     }
 
     static void backupFailed(String reason) {
@@ -237,6 +267,15 @@ public final class AlertService {
         for (News one : entries) {
             array.put(new JSONObject().put("name", one.name()).put("state", one.state().name())
                     .put("detail", one.detail() == null ? "" : one.detail()));
+        }
+        return array;
+    }
+
+    private static JSONArray describeAccounts(List<ServiceUser> users) {
+        final JSONArray array = new JSONArray();
+        for (ServiceUser user : users) {
+            array.put(new JSONObject().put("name", accountNames.apply(user.idUser()))
+                    .put("expiresAt", Instant.ofEpochMilli(user.expiresAt()).toString()));
         }
         return array;
     }

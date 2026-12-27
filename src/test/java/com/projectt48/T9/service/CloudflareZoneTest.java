@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.function.BiFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,6 +33,7 @@ class CloudflareZoneTest {
     private static final String ELSEWHERE = "198.51.100.9";
 
     private final CloudflareConfigService cloudflare = new CloudflareConfigService();
+    private final BiFunction<String, Boolean, String> realLookup = ServiceUtil.publicAddress;
     private FakeCloudflare fake;
     private List<String> zone;
     private List<String> writes;
@@ -39,12 +41,14 @@ class CloudflareZoneTest {
     @BeforeEach
     void emptyDataBaseAndFakeCloudflare() throws Exception {
         fake = new FakeCloudflare(USER);
+        ServiceUtil.publicAddress = (idUser, ipv4) -> ipv4 ? NEW_HOME : null;
         zone = fake.zone;
         writes = fake.writes;
     }
 
     @AfterEach
     void backToCloudflare() {
+        ServiceUtil.publicAddress = realLookup;
         fake.close();
     }
 
@@ -228,6 +232,7 @@ class CloudflareZoneTest {
         assertFalse(entry(idConf, "www.exemple.test").isDomainVerified());
         assertEquals(SyncState.SYNCED, entry(idConf, "www.exemple.test").getInternalData().getSyncState());
         assertNull(entry(idConf, "gone.exemple.test"));
+        assertEquals(List.of("www.exemple.test SYNCED A → " + NEW_HOME), history(), "une entrée retirée n'y laisse rien");
     }
 
     @Test
@@ -261,8 +266,9 @@ class CloudflareZoneTest {
     }
 
     private static void sync(String idConf, DnsEntry entry) {
-        InstantUpdate.syncEntry(entry, RegisterNormalised.CloudFlare, new Setting(), USER, idConf, NEW_HOME, null, changed -> {
-        });
+        InstantUpdate.syncEntry(entry, InstantUpdate.openZone(RegisterNormalised.CloudFlare, new Setting(), USER, idConf, new PublicAddresses(USER)),
+                USER, idConf, changed -> {
+                });
     }
 
     private static List<String> history() {

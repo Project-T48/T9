@@ -11,6 +11,7 @@ import com.projectt48.T9.records.ZoneChanges;
 import com.projectt48.T9.enums.RegisterNormalised;
 import com.projectt48.T9.service.CloudflareHttpClient;
 import com.projectt48.T9.interfaces.ConfigurationService;
+import com.projectt48.T9.interfaces.OpenZone;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.CloudflareConf;
 import jakarta.validation.constraints.NotNull;
@@ -171,11 +172,9 @@ public class CloudflareConfigService implements ConfigurationService<CloudflareC
      * ce que produisait l'unicité de {@code idUser} — s'affichait synchronisée sans l'être jamais.
      */
     @Override
-    public DnsUpdateResult updateDns(@NotNull String idUser, @NotNull String idConf, @NotNull DnsEntry item,
-                            boolean permitCreateEntry, String ipV4, String ipV6) throws Exception {
-        CloudflareConf cloudflareConf = getConfiguration(idUser, idConf);
-        if (cloudflareConf == null) return DnsUpdateResult.failed("configuration Cloudflare introuvable : " + idConf);
-
-        return new CloudflareHttpClient().update(item, cloudflareConf, permitCreateEntry, ipV4, ipV6);
+    public OpenZone openZone(@NotNull String idUser, @NotNull String idConf, boolean permitCreateEntry, @NotNull PublicAddresses addresses) {
+        final CloudflareConf conf = getConfiguration(idUser, idConf);
+        if (conf == null) return entry -> DnsUpdateResult.failed("configuration Cloudflare introuvable : " + idConf);
+        return new CloudflareZone(conf, permitCreateEntry, addresses);
     }
 }

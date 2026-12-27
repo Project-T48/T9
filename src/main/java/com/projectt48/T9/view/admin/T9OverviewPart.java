@@ -32,7 +32,6 @@ import com.vaadin.flow.component.DetachEvent;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 
-import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -43,7 +42,6 @@ import java.util.stream.Collectors;
  */
 public final class T9OverviewPart extends Composite<Div> implements UpdateServiceListener {
 
-    private static final Duration EXPIRES_SOON = Duration.ofDays(30);
     private static final int SHOWN_FAILURES = 5;
 
     private final PanelContext context;
@@ -173,7 +171,7 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
         final long pending = context.store().sections().stream().filter(context.store()::hasPending).count();
         if (pending > 0) panel.add(waiting("CsPendingTitle", context.translate("T9PanelOverviewPendingHelp"), pending, T9Page.pendingChanges));
 
-        final long soon = System.currentTimeMillis() + EXPIRES_SOON.toMillis();
+        final long soon = System.currentTimeMillis() + ServiceUserService.EXPIRES_SOON.toMillis();
         final List<ServiceUser> expiring = ServiceUserService.getAllUsers().stream()
                 .filter(user -> user.status() == UserServiceStatus.userEnabled && user.expiresAt() < soon)
                 .toList();

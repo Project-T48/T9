@@ -2,6 +2,7 @@ package com.projectt48.T9.service;
 
 import com.projectt48.T9.enums.RegisterNormalised;
 import com.projectt48.T9.enums.SyncState;
+import com.projectt48.T9.interfaces.OpenZone;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.Setting;
 import com.projectt48.T9.records.DnsUpdateResult;
@@ -33,11 +34,13 @@ public final class InstantUpdate {
      *       absents — donne {@link SyncState#ERROR} et sa raison.</li>
      * </ul>
      *
+     * <p>Une mise à jour coupée n'est ni une réussite ni une panne : l'entrée reste comme avant, et rien ne
+     * s'écrit.
+     *
      * @param onChange prévenu à chaque changement d'état de l'entrée — les écrans qui suivent le moteur
      * @return vrai si une panne passagère a empêché la mise à jour : un nouvel essai a un sens
      */
-    public static boolean syncEntry(DnsEntry entry, RegisterNormalised normalised, Setting setting, String idUser, String idConf,
-                                 String ipV4, String ipV6, Consumer<DnsEntry> onChange) {
+    public static boolean syncEntry(DnsEntry entry, OpenZone zone, String idUser, String idConf, Consumer<DnsEntry> onChange) {
         if (!entry.isDomainVerified()) {
             if (entry.getInternalData().getSyncState() != SyncState.SKIPPED) {
                 entry.getInternalData().setSyncState(SyncState.SKIPPED);
@@ -55,7 +58,12 @@ public final class InstantUpdate {
 
         DnsUpdateResult result;
         try {
-            result = callRegistrarAPI(entry, normalised, setting, idUser, idConf, ipV4, ipV6);
+            result = zone.update(entry);
+        } catch (InterruptedException cut) {
+            Thread.currentThread().interrupt();
+            entry.getInternalData().setSyncState(before);
+            onChange.accept(entry);
+            return true;
         } catch (Exception e) {
             // réseau coupé, réponse illisible, base occupée : rien ici n'est un refus du registrar
             result = DnsUpdateResult.failed(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName(), true);
@@ -98,11 +106,8 @@ public final class InstantUpdate {
      * Chaque fournisseur porte désormais sa propre mise à jour, et en ajouter un ne demande plus
      * de rouvrir ce fichier.
      */
-    public static DnsUpdateResult callRegistrarAPI(DnsEntry item, RegisterNormalised normalised, Setting configurationSetting,
-                                                   String idUser, String idConf, String ipV4, String ipV6) throws Exception {
-        if (normalised == null) return DnsUpdateResult.failed("registrar inconnu pour la configuration " + idConf);
-        if (idUser == null || idUser.isBlank()) return DnsUpdateResult.failed("utilisateur absent");
-        return normalised.createServiceInstance()
-                .updateDns(idUser, idConf, item, configurationSetting.isPermitCreateEntry(), ipV4, ipV6);
+    static OpenZone openZone(RegisterNormalised normalised, Setting setting, String idUser, String idConf, PublicAddresses addresses) {
+        if (normalised == null) return entry -> DnsUpdateResult.failed("registrar inconnu pour la configuration " + idConf);
+        return normalised.createServiceInstance().openZone(idUser, idConf, setting.isPermitCreateEntry(), addresses);
     }
 }

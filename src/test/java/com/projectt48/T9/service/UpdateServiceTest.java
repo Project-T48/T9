@@ -4,6 +4,7 @@ import com.projectt48.T9.db.DbParam;
 import com.projectt48.T9.enums.SyncState;
 import com.projectt48.T9.enums.UpdateFrequency;
 import com.projectt48.T9.interfaces.UpdateServiceListener;
+import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.InternalDataDns;
 import com.projectt48.T9.records.Countdown;
 import com.projectt48.T9.records.DdnsEngineSetting;
@@ -15,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -55,7 +58,7 @@ class UpdateServiceTest {
 
     private final BiFunction<String, Boolean, String> realLookup = ServiceUtil.publicAddress;
     private final ByHand clock = new ByHand();
-    private final UpdateService engine = new UpdateService(() -> clock);
+    private final UpdateService engine = new UpdateService(() -> clock, Duration.ofSeconds(10));
     private volatile Countdown countdown;
     private FakeCloudflare cloudflare;
     private String idConf;
@@ -245,7 +248,7 @@ class UpdateServiceTest {
     @Test
     void aDomainBusyWithAnotherWriteIsTriedAgain() {
         engine.startForEnabledUsers();
-        engine.whileIdle(idConf, () -> {
+        engine.whileIdle(USER, idConf, () -> {
             pass(30);
             return "";
         });
@@ -255,6 +258,55 @@ class UpdateServiceTest {
         pass(60);
 
         assertEquals(List.of("PATCH " + NEW), cloudflare.writes);
+    }
+
+    // ---------------------------------------------------------------- ne pas faire attendre les autres
+
+    @Test
+    void aZoneIsReadOnceWhateverItsNumberOfEntries() {
+        follow("A a.exemple.test " + OLD, "A b.exemple.test " + NEW, "AAAA c.exemple.test 2001:db8::1", "TXT note.exemple.test texte");
+        cloudflare.reads.set(0);
+        engine.startForEnabledUsers();
+
+        pass(30);
+
+        assertEquals(1, cloudflare.reads.get());
+        assertEquals(List.of("PATCH " + NEW, "PATCH " + NEW), cloudflare.writes);
+        assertEquals(List.of("www SYNCED", "a SYNCED", "b SYNCED", "c ERROR"), states());
+    }
+
+    @Test
+    void afterAFirstOutageNothingMoreIsAskedOfTheZone() {
+        follow("A a.exemple.test " + OLD, "A right.exemple.test " + NEW, "A b.exemple.test " + OLD);
+        cloudflare.cutsWrites = true;
+        engine.startForEnabledUsers();
+
+        pass(30);
+
+        assertEquals(1, cloudflare.attempts.get(), "les entrées suivantes n'attendent pas à leur tour");
+        assertEquals(List.of("www ERROR", "a ERROR", "right SYNCED", "b ERROR"), states());
+        assertEquals(60, waiting());
+
+        cloudflare.cutsWrites = false;
+        pass(60);
+        assertEquals(List.of("www SYNCED", "a SYNCED", "right SYNCED", "b SYNCED"), states());
+    }
+
+    @Test
+    void anAddressIsLookedForOnceAndOnlyIfAnEntryFollowsIt() {
+        final List<Boolean> asked = new ArrayList<>();
+        ServiceUtil.publicAddress = (idUser, ipv4) -> {
+            asked.add(ipv4);
+            return ipv4 ? NEW : null;
+        };
+        follow("A a.exemple.test " + OLD);
+        engine.startForEnabledUsers();
+        pass(30);
+        assertEquals(List.of(true), asked);
+
+        follow("AAAA c.exemple.test 2001:db8::1", "AAAA d.exemple.test 2001:db8::1");
+        pass(DAY);
+        assertEquals(List.of(true, true, false), asked, "introuvable une fois, introuvable pour tout le cycle");
     }
 
     // ---------------------------------------------------------------- une base muette
@@ -359,6 +411,22 @@ class UpdateServiceTest {
         });
         assertEquals(countdown.totalSeconds().get(USER), countdown.remainingSeconds().get(USER), "l'attente vient de commencer");
         return countdown.remainingSeconds().get(USER);
+    }
+
+    /** Ajoute ces enregistrements à la zone, et suit les entrées qui en viennent. */
+    private void follow(String... records) {
+        cloudflare.zone.addAll(List.of(records));
+        final CloudflareConfigService service = new CloudflareConfigService();
+        service.reload(USER, idConf);
+        for (DnsEntry entry : DnsConfigurationService.getAllConfigurationDNS(USER, idConf).getDnsList()) {
+            entry.setDomainVerified(true);
+            DnsConfigurationService.addConfigurationDNS(USER, idConf, entry);
+        }
+    }
+
+    private List<String> states() {
+        return DnsConfigurationService.getAllConfigurationDNS(USER, idConf).getDnsList().stream()
+                .map(entry -> entry.getSubDomainName().replace(".exemple.test", "") + " " + entry.getInternalData().getSyncState()).toList();
     }
 
     private InternalDataDns state() {

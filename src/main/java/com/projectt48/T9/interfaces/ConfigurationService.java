@@ -1,9 +1,8 @@
 package com.projectt48.T9.interfaces;
 
-import com.projectt48.T9.model.DnsEntry;
-import com.projectt48.T9.records.DnsUpdateResult;
 import com.projectt48.T9.model.Register;
 import com.projectt48.T9.db.RegisterNormalisedDataBase;
+import com.projectt48.T9.service.PublicAddresses;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.ArrayList;
@@ -22,24 +21,23 @@ public interface ConfigurationService<T> {
     String getUniqueKey(T conf);
 
     /**
-     * Applique les IP courantes à une entrée DNS, chez ce fournisseur.
+     * Ouvre une zone chez ce fournisseur, le temps d'en mettre les entrées à jour. Rien n'est demandé au
+     * registrar avant la première entrée, ni aucune adresse avant qu'une entrée en ait besoin.
      * <p>
-     * C'est le pendant, côté opération, de ce que {@code registerNormalised.createServiceInstance()}
-     * fait côté instanciation : le dispatch se fait par polymorphisme, pas par une comparaison sur
-     * la constante d'énumération. Ajouter OVH ou Route53 ne demande donc plus de rouvrir
-     * {@code httpRunInstantUpdate}.
+     * C'est le pendant, côté opération, de ce que {@code registerNormalised.createServiceInstance()} fait
+     * côté instanciation : le dispatch se fait par polymorphisme, pas par une comparaison sur la constante
+     * d'énumération. Ajouter OVH ou Route53 ne demande donc pas de rouvrir le moteur.
      * <p>
      * La configuration n'est pas un paramètre, et c'est délibéré : l'appelant ne manipule qu'un
      * {@code ConfigurationService<?>}, dont le paramètre de type est capturé — il ne peut pas
      * construire un {@code T} à lui passer. L'implémentation va donc chercher la sienne par
      * {@link #getConfiguration(String, String)}, où elle est déjà typée.
      *
-     * @param permitCreateEntry autorise la création de l'enregistrement s'il n'existe pas encore
-     * @return mise à jour, inchangé, ou échec et sa raison — un refus du registrar n'est jamais une réussite. Échec aussi si ce service n'a
-     *         aucune configuration enregistrée pour {@code idConf}
+     * @param permitCreateEntry autorise la création d'un enregistrement qui n'existe pas encore
+     * @return une zone dont chaque entrée échoue, avec la raison, si ce service n'a aucune configuration
+     *         enregistrée pour {@code idConf}
      */
-    DnsUpdateResult updateDns(@NotNull String idUser, @NotNull String idConf, @NotNull DnsEntry item,
-                     boolean permitCreateEntry, String ipV4, String ipV6) throws Exception;
+    OpenZone openZone(@NotNull String idUser, @NotNull String idConf, boolean permitCreateEntry, @NotNull PublicAddresses addresses);
 
     default String findExistingConfigId(String idUser, T newConf) {
         ArrayList<Register> allRegisters = getAllConfigurationRegister(idUser);

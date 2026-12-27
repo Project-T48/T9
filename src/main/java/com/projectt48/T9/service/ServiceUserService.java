@@ -9,17 +9,23 @@ import java.util.List;
 
 import com.projectt48.T9.db.ServiceUserDataBase;
 import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
+import com.projectt48.T9.enums.LogChannel;
+import com.projectt48.logFacility.LogAPI;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 
 public class ServiceUserService {
     private static final ServiceUserDataBase repository = new ServiceUserDataBase();
+
+    /** Un compte s'arrête six mois après sa dernière connexion ; T9 l'annonce à partir d'ici, puis une seconde fois. */
+    public static final Duration EXPIRES_SOON = Duration.ofDays(30);
+    private static final Duration EXPIRES_VERY_SOON = Duration.ofDays(7);
 
     /**
      * Appelé par le moteur de synchronisation DNS (Horloge)
@@ -27,19 +33,43 @@ public class ServiceUserService {
      * @throws IllegalStateException si la base ne peut pas les donner
      */
     public static ArrayList<String> updateAndGetListUserEnable() {
-        ArrayList<String> listUserEnable = new ArrayList<>();
-        HashMap<String, Long> activeUsersMap = repository.loadAllUserByStatus(UserServiceStatus.userEnabled);
+        return updateAndGetListUserEnable(Instant.now().toEpochMilli());
+    }
 
-        long currentEnMs = Instant.now().toEpochMilli();
-
-        for (Map.Entry<String, Long> entry : activeUsersMap.entrySet()) {
-            if (currentEnMs >= entry.getValue()) {
-                repository.saveOrUpdateUser(entry.getKey(), entry.getValue(), UserServiceStatus.userDisabledDelay);
-            } else {
-                listUserEnable.add(entry.getKey());
+    /**
+     * Les comptes actifs. Ceux dont l'échéance est passée s'arrêtent ici, et une alerte part pour eux comme pour
+     * ceux qui en approchent : T9 est fait pour qu'on l'oublie, et rien ne disait qu'il s'arrêtait.
+     */
+    static ArrayList<String> updateAndGetListUserEnable(long now) {
+        final ArrayList<String> enabled = new ArrayList<>();
+        final List<ServiceUser> expiring = new ArrayList<>();
+        final List<ServiceUser> stopped = new ArrayList<>();
+        repository.loadAllUserByStatus(UserServiceStatus.userEnabled).forEach((idUser, expiresAt) -> {
+            try {
+                if (now >= expiresAt && repository.stopExpired(idUser, now)) {
+                    LogAPI.info(LogChannel.globalLog.getValue(), "compte " + idUser + " arrêté : aucune connexion depuis six mois");
+                    stopped.add(new ServiceUser(idUser, UserServiceStatus.userDisabledDelay, expiresAt));
+                    return;
+                }
+                final long notice = noticeDue(expiresAt, now);
+                if (now < expiresAt && notice > 0 && repository.markNotice(idUser, expiresAt, notice)) {
+                    expiring.add(new ServiceUser(idUser, UserServiceStatus.userEnabled, expiresAt));
+                }
+            } catch (IllegalStateException e) {
+                // il reste actif jusqu'au cycle suivant, qui réessaiera
+                LogAPI.error(LogChannel.globalLog.getValue(), "échéance de " + idUser + " non traitée", e);
             }
-        }
-        return listUserEnable;
+            enabled.add(idUser);
+        });
+        AlertService.accountsExpiring(expiring, stopped);
+        return enabled;
+    }
+
+    /** Le dernier palier d'annonce passé ; 0 si l'échéance est encore loin. */
+    private static long noticeDue(long expiresAt, long now) {
+        final long last = expiresAt - EXPIRES_VERY_SOON.toMillis();
+        final long first = expiresAt - EXPIRES_SOON.toMillis();
+        return now >= last ? last : now >= first ? first : 0;
     }
 
     /**

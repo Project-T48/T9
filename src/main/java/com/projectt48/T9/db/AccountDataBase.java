@@ -27,10 +27,12 @@ import static com.projectt48.T9.db.DbParam.getConnection;
 public class AccountDataBase {
 
     /**
-     * Dans cet ordre : un domaine enregistré avant la colonne {@code idUser} ne se rattache au compte que
-     * par sa configuration de registrar, effacée ensuite.
+     * Dans cet ordre. L'inscription au service d'abord : l'arrêt d'un compte à son échéance la modifie avant
+     * d'écrire dans l'historique, et l'un attend donc l'autre. Un domaine enregistré avant la colonne
+     * {@code idUser} ne se rattache au compte que par sa configuration de registrar, effacée ensuite.
      */
     private static final List<String> DELETE_SQL = List.of(
+            "DELETE FROM userService WHERE idUser = ?1;",
             "DELETE FROM dnsHistory WHERE idUser = ?1;",
             "DELETE FROM dnsConfigurations WHERE idUser = ?1;",
             """
@@ -40,8 +42,7 @@ public class AccountDataBase {
                     """,
             "DELETE FROM providerConfigurations WHERE idUser = ?1;",
             "DELETE FROM registerConfigurations WHERE idUser = ?1;",
-            "DELETE FROM appSettings WHERE idUser = ?1;",
-            "DELETE FROM userService WHERE idUser = ?1;");
+            "DELETE FROM appSettings WHERE idUser = ?1;");
 
     /** Ce que l'export lit, une partie par table. Une colonne « …At » est un instant. */
     private static final List<Part> PARTS = List.of(

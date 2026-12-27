@@ -52,7 +52,7 @@ public final class HistoryService {
     static void entryChanged(String idUser, DnsEntry entry, String detail) {
         final long now = System.currentTimeMillis();
         try {
-            repository.insertChange(new EntryChange(idUser, entry.getSubDomainName(),
+            repository.insertChange(entry.getIdSubDomain(), new EntryChange(idUser, entry.getSubDomainName(),
                     entry.getInternalData().getSyncState(), detail, now));
             repository.purge(now - KEPT.toMillis());
         } catch (SQLException e) {

@@ -65,9 +65,25 @@ public class HistoryDataBase {
                 now, family.name());
     }
 
-    public void insertChange(EntryChange change) throws SQLException {
-        execute("INSERT INTO dnsHistory (idUser, subDomainName, syncState, detail, changedAt) VALUES (?, ?, ?, ?, ?);",
-                change.idUser(), change.name(), change.state().name(), change.detail(), change.at());
+    /**
+     * Inscrit un changement si l'entrée est encore dans T9. Retirée pendant sa mise à jour — ou effacée avec son
+     * compte —, elle y laissait une ligne que rien n'effaçait avant un an.
+     */
+    public void insertChange(String idSubDomain, EntryChange change) throws SQLException {
+        execute("""
+                INSERT INTO dnsHistory (idUser, subDomainName, syncState, detail, changedAt)
+                SELECT dns.idUser, CAST(? AS VARCHAR(255)), CAST(? AS VARCHAR(50)), CAST(? AS CLOB), CAST(? AS BIGINT)
+                FROM dnsConfigurations dns WHERE dns.idUser = ? AND dns.idSubDomain = ? LIMIT 1;
+                """, change.name(), change.state().name(), change.detail(), change.at(), change.idUser(), idSubDomain);
+    }
+
+    /** Inscrit ce qui arrive à un compte entier, dans la transaction qui le change. */
+    static void insertAccountChange(Connection conn, String idUser, SyncState state, long now) throws SQLException {
+        try (PreparedStatement stmt = prepare(conn,
+                "INSERT INTO dnsHistory (idUser, subDomainName, syncState, changedAt) VALUES (?, ?, ?, ?);",
+                idUser, EntryChange.WHOLE_ACCOUNT, state.name(), now)) {
+            stmt.executeUpdate();
+        }
     }
 
     /** Oublie ce qui a pris fin avant {@code limit}. */

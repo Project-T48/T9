@@ -64,7 +64,7 @@ class AccountDataBaseTest {
         entry.subDomainName = "www." + idUser + ".test";
         entry.ipSupport = IpSupport.IPV4_AND_IPV6;
         dns.saveDns(idUser, idConf, entry);
-        new HistoryDataBase().insertChange(new EntryChange(idUser, entry.subDomainName, SyncState.SYNCED, "A → 192.0.2.1", 1));
+        new HistoryDataBase().insertChange(entry.idSubDomain, new EntryChange(idUser, entry.subDomainName, SyncState.SYNCED, "A → 192.0.2.1", 1));
     }
 
     @Test
@@ -110,6 +110,35 @@ class AccountDataBaseTest {
     }
 
     @Test
+    void theEngineKeepsAnAccountThatCouldNotBeErased() throws SQLException {
+        final UpdateService engine = UpdateService.getInstanceUpdateService();
+        engine.startUserClock(ALICE, new Setting());
+        final Map<String, Integer> before = rows(ALICE);
+        rename("appSettings", "appSettingsHidden");
+        try {
+            assertThrows(IllegalStateException.class, () -> UserLifecycleService.eraseUser(ALICE));
+        } finally {
+            rename("appSettingsHidden", "appSettings");
+        }
+
+        assertTrue(engine.isUserClockTracking(ALICE));
+        assertEquals(before, rows(ALICE));
+        UserLifecycleService.eraseUser(ALICE);
+        assertFalse(engine.isUserClockTracking(ALICE), "l'effacement refait aboutit");
+    }
+
+    @Test
+    void anErasedAccountDoesNotComeBackInTheHistory() throws SQLException {
+        new AccountDataBase().deleteAccount(ALICE);
+
+        // ce qu'un travail lu avant l'effacement écrirait après lui
+        new HistoryDataBase().insertChange("sub-alice", new EntryChange(ALICE, "www.alice.test", SyncState.ERROR, "HTTP 403", 2));
+        assertFalse(new ServiceUserDataBase().stopExpired(ALICE, Long.MAX_VALUE));
+
+        assertTrue(rows(ALICE).values().stream().allMatch(count -> count == 0), rows(ALICE).toString());
+    }
+
+    @Test
     void theExportShowsEveryTableOfTheAccountAndNoSecret() {
         final String export = UserLifecycleService.exportUser(ALICE);
         final JsonObject data = JsonParser.parseString(export).getAsJsonObject().getAsJsonObject("data");
@@ -143,6 +172,12 @@ class AccountDataBaseTest {
     @Test
     void anUnknownAccountIsNoError() {
         assertEquals(0, new AccountDataBase().deleteAccount("inconnu"));
+    }
+
+    private static void rename(String table, String name) throws SQLException {
+        try (Connection conn = DbParam.getConnection(); Statement stmt = conn.createStatement()) {
+            stmt.execute("ALTER TABLE " + table + " RENAME TO " + name);
+        }
     }
 
     private static Map<String, Integer> rows(String idUser) throws SQLException {

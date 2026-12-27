@@ -4,6 +4,7 @@ import java.sql.*;
 import java.util.HashMap;
 
 import com.projectt48.T9.enums.LogChannel;
+import com.projectt48.T9.enums.SyncState;
 import com.projectt48.logFacility.LogAPI;
 
 import static com.projectt48.T9.db.DbParam.getConnection;
@@ -27,6 +28,8 @@ public class ServiceUserDataBase {
                 """;
         try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
             stmt.execute(createTableSQL);
+            // le dernier palier de l'échéance déjà annoncé : un redémarrage ne répète pas l'alerte
+            stmt.execute("ALTER TABLE userService ADD COLUMN IF NOT EXISTS lastNotice BIGINT NOT NULL DEFAULT 0;");
         } catch (SQLException e) {
             LogAPI.error(CHANNEL, "utilisateurs du service : opération en échec", e);
         }
@@ -69,6 +72,55 @@ public class ServiceUserDataBase {
             throw new IllegalStateException("utilisateurs du service illisibles : " + e.getMessage(), e);
         }
         return map;
+    }
+
+    /**
+     * Arrête un compte dont l'échéance est passée et l'inscrit dans l'historique, ensemble ou pas du tout.
+     *
+     * @return faux s'il n'y a plus rien à arrêter : prolongé, suspendu ou effacé entre-temps
+     * @throws IllegalStateException si la base refuse ; rien n'a alors changé
+     */
+    public boolean stopExpired(String idUser, long now) {
+        try (Connection conn = getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "UPDATE userService SET statusUser = ? WHERE idUser = ? AND statusUser = ? AND dateExpire <= ?;")) {
+                stmt.setString(1, UserServiceStatus.userDisabledDelay.name());
+                stmt.setString(2, idUser);
+                stmt.setString(3, UserServiceStatus.userEnabled.name());
+                stmt.setLong(4, now);
+                if (stmt.executeUpdate() == 0) return false;
+                HistoryDataBase.insertAccountChange(conn, idUser, SyncState.STOPPED, now);
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("arrêt du compte " + idUser + " non enregistré : " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Retient qu'un palier de l'échéance est annoncé.
+     *
+     * @param notice le moment de ce palier ; il avance avec l'échéance, et un compte prolongé sera donc prévenu
+     *               de nouveau
+     * @return faux s'il l'était déjà
+     * @throws IllegalStateException si la base refuse
+     */
+    public boolean markNotice(String idUser, long dateExpire, long notice) {
+        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(
+                "UPDATE userService SET lastNotice = ? WHERE idUser = ? AND dateExpire = ? AND lastNotice < ?;")) {
+            stmt.setLong(1, notice);
+            stmt.setString(2, idUser);
+            stmt.setLong(3, dateExpire);
+            stmt.setLong(4, notice);
+            return stmt.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException("annonce de l'échéance de " + idUser + " non enregistrée : " + e.getMessage(), e);
+        }
     }
 
     public UserServiceStatus loadStatusByUser(String idUser) {

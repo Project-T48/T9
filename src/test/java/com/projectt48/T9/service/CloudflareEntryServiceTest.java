@@ -176,8 +176,9 @@ class CloudflareEntryServiceTest {
         final Setting createMissing = new Setting();
         createMissing.setPermitCreateEntry(true);
 
-        InstantUpdate.syncEntry(www, RegisterNormalised.CloudFlare, createMissing, USER, idConf, V4, V6, changed -> {
-        });
+        InstantUpdate.syncEntry(www, InstantUpdate.openZone(RegisterNormalised.CloudFlare, createMissing, USER, idConf, new PublicAddresses(USER)),
+                USER, idConf, changed -> {
+                });
 
         assertEquals(List.of("POST AAAA www.exemple.test " + V6 + " 1 true"), cloudflare.writes);
     }
@@ -223,11 +224,11 @@ class CloudflareEntryServiceTest {
     void nothingIsWrittenWhileTheDomainIsBeingUpdated() {
         final String idConf = added();
 
-        final Optional<Outcome> during = UpdateService.getInstanceUpdateService().whileIdle(idConf, () -> create(idConf, "vpn", IpSupport.IPV4).outcome());
+        final Optional<Outcome> during = UpdateService.getInstanceUpdateService().whileIdle(USER, idConf, () -> create(idConf, "vpn", IpSupport.IPV4).outcome());
 
         assertEquals(Optional.of(Outcome.BUSY), during);
         assertEquals(List.of(), cloudflare.writes);
-        assertFalse(UpdateService.getInstanceUpdateService().whileIdle(idConf, () -> "libre").isEmpty());
+        assertFalse(UpdateService.getInstanceUpdateService().whileIdle(USER, idConf, () -> "libre").isEmpty());
     }
 
     // ----------------------------------------------------------------

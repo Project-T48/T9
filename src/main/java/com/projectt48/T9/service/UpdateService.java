@@ -4,6 +4,7 @@ import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.enums.RegisterNormalised;
 import com.projectt48.T9.enums.SyncState;
+import com.projectt48.T9.interfaces.OpenZone;
 import com.projectt48.T9.interfaces.UpdateServiceListener;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.DnsList;
@@ -12,6 +13,7 @@ import com.projectt48.T9.records.Countdown;
 import com.projectt48.T9.records.DdnsEngineSetting;
 import com.projectt48.logFacility.LogAPI;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -59,11 +61,8 @@ public class UpdateService {
      */
     private volatile AtomicBoolean cycleInFlight = new AtomicBoolean();
 
-    /**
-     * Les domaines en cours de traitement. Le cycle et une mise à jour demandée peuvent viser le même : à
-     * deux, ils créeraient deux fois un enregistrement manquant. Le second venu passe son tour.
-     */
-    private final Set<String> domainsInProgress = ConcurrentHashMap.newKeySet();
+    /** Ce qui est en cours ; un domaine y est sous son identifiant, et le second venu passe son tour. */
+    private final EngineWork work;
 
     /** Le temps avant de relire des comptes que la base n'a pas pu donner. */
     private static final int RELOAD_SECONDS = 60;
@@ -78,12 +77,17 @@ public class UpdateService {
             Thread t = new Thread(r, "DDNS-Clock-Core");
             t.setDaemon(true);
             return t;
-        }));
+        }), Duration.ofSeconds(10));
     }
 
-    /** Un moteur dont les tests font avancer l'horloge eux-mêmes. */
-    UpdateService(Supplier<ScheduledExecutorService> newScheduler) {
+    /**
+     * Un moteur dont les tests font avancer l'horloge eux-mêmes.
+     *
+     * @param patience le temps laissé à un travail en cours pour finir, quand quelque chose l'attend
+     */
+    UpdateService(Supplier<ScheduledExecutorService> newScheduler, Duration patience) {
         this.newScheduler = newScheduler;
+        this.work = new EngineWork(patience);
     }
 
     public static UpdateService getInstanceUpdateService() {
@@ -174,20 +178,23 @@ public class UpdateService {
      *
      * <p>Une base muette n'empêche ni le moteur ni le serveur de démarrer : les comptes manquants sont relus
      * chaque minute.
+     *
+     * @throws IllegalStateException si T9 remplace sa base ou s'arrête
      */
     public synchronized void startForEnabledUsers() {
         if (scheduler != null && !scheduler.isShutdown()) return;
+        if (work.isClosed(null)) throw new IllegalStateException("T9 restaure sa base ou s'arrête : le moteur ne peut pas démarrer");
 
         clocks.clear();
         followEnabledAccounts();
 
-        generation.incrementAndGet();
+        final long started = generation.incrementAndGet();
         cycleInFlight = new AtomicBoolean();
         stopRequested = false;
         scheduler = newScheduler.get();
 
         changeStatus(SyncState.IDLE);
-        scheduler.scheduleAtFixedRate(this::handleClockTick, 0, 1, TimeUnit.SECONDS);
+        scheduler.scheduleAtFixedRate(() -> handleClockTick(started), 0, 1, TimeUnit.SECONDS);
     }
 
     /**
@@ -225,17 +232,65 @@ public class UpdateService {
         setActiveDomains(idUser, true, DnsConfigurationService.getAllIdConf(idUser));
     }
 
+    /**
+     * Arrête le moteur sans attendre. L'entrée en cours se termine et rien ne la suit : la couper la notait en
+     * erreur, avec une ligne d'historique et une alerte, alors que le registrar l'avait souvent mise à jour.
+     */
     public synchronized void stop() {
         stopRequested = true;
         generation.incrementAndGet();
         changeStatus(SyncState.STOPPED);
         if (scheduler != null) {
-            scheduler.shutdownNow();
+            scheduler.shutdown();
             scheduler = null;
         }
     }
 
-    private void handleClockTick() {
+    /** L'arrêt de T9 : attend la fin de ce qui est en cours, et ne laisse plus rien commencer. */
+    public void shutDown() {
+        stop();
+        if (!work.close(null)) LogAPI.warn(CHANNEL, "T9 s'arrête sans attendre une mise à jour qui ne se termine pas");
+    }
+
+    /**
+     * Exécute ce qui remplace la base pendant que rien ne tourne, ni cycle ni mise à jour demandée depuis un
+     * écran. Le moteur repart ensuite s'il tournait.
+     *
+     * @throws IllegalStateException si une mise à jour ne se termine pas ; {@code action} n'a alors rien fait
+     */
+    void whileNothingRuns(Runnable action) {
+        final boolean running = isServiceRunning();
+        if (running) stop();
+        try {
+            if (!work.close(null)) throw new IllegalStateException("une mise à jour en cours ne se termine pas : réessayez");
+            action.run();
+        } finally {
+            work.open(null);
+            if (running) startForEnabledUsers();
+        }
+    }
+
+    /**
+     * Exécute ce qui efface un compte pendant que rien ne tourne pour lui, puis le retire du moteur. Un cycle en
+     * cours finissait son travail après l'effacement, et inscrivait encore le compte dans l'historique.
+     *
+     * @throws RuntimeException si l'effacement échoue ; le compte continue alors comme avant
+     */
+    <T> T forget(String idUser, Supplier<T> erase) {
+        try {
+            if (!work.close(idUser)) throw new IllegalStateException("une mise à jour de ce compte ne se termine pas : réessayez");
+            final T erased = erase.get();
+            stopUserClock(idUser);
+            activeDomainsPerUser.remove(idUser);
+            return erased;
+        } finally {
+            work.open(idUser);
+        }
+    }
+
+    private void handleClockTick(long started) {
+        final Object tick = new Object();
+        if (generation.get() != started || !work.begin(tick, null, Thread.currentThread())) return;
         try {
             final AtomicBoolean inFlight = cycleInFlight;
             if (inFlight.get()) return;
@@ -248,7 +303,7 @@ public class UpdateService {
                 // un compte retiré entre-temps ne revient pas
                 final UserClock clock = clocks.computeIfPresent(idUser, (id, current) -> current.tick());
                 if (clock == null) continue;
-                if (clock.remaining() == preparing) changeStatus(SyncState.PREPARING);
+                if (clock.remaining() == preparing) changeStatus(started, SyncState.PREPARING);
                 if (clock.remaining() <= 0) usersToSync.add(idUser);
             }
             refreshUiCountdown();
@@ -258,6 +313,8 @@ public class UpdateService {
             }
         } catch (RuntimeException e) {
             LogAPI.error(CHANNEL, "horloge du moteur DDNS en échec", e);
+        } finally {
+            work.end(tick);
         }
     }
 
@@ -286,12 +343,12 @@ public class UpdateService {
      */
     private void executeDNSSyncCycle(List<String> usersToSync, long cycleGeneration, AtomicBoolean inFlight) {
         final BooleanSupplier cancelled = () -> stopRequested || generation.get() != cycleGeneration;
-        if (cancelled.getAsBoolean()) {
+        if (cancelled.getAsBoolean() || !work.begin(inFlight, null, Thread.currentThread())) {
             inFlight.set(false);
             return;
         }
 
-        changeStatus(SyncState.RUNNING);
+        changeStatus(cycleGeneration, SyncState.RUNNING);
         final Set<String> toRetry = new HashSet<>(usersToSync);
         try {
             notifyListeners(UpdateServiceListener::onCycleStarted);
@@ -317,62 +374,72 @@ public class UpdateService {
                 for (String idUser : usersToSync) {
                     clocks.computeIfPresent(idUser, (id, clock) -> clock.afterUpdate(toRetry.contains(id)));
                 }
-                changeStatus(SyncState.IDLE);
+                changeStatus(cycleGeneration, SyncState.IDLE);
                 notifyListeners(UpdateServiceListener::onCycleFinished);
             }
+            work.end(inFlight);
         }
     }
 
     /** @return vrai si une panne passagère a empêché une partie de la mise à jour */
     private boolean syncUser(String idUser, BooleanSupplier cancelled) {
-        final List<String> userDomains = activeDomainsPerUser.get(idUser);
-        if (userDomains == null || userDomains.isEmpty()) return false;
+        final Object account = new Object();
+        if (!work.begin(account, idUser, Thread.currentThread())) return true;
+        try {
+            final List<String> userDomains = activeDomainsPerUser.get(idUser);
+            if (userDomains == null || userDomains.isEmpty()) return false;
 
-        final Setting configurationSetting = getConfigurationSetting(idUser);
-        final String ipV4 = ServiceUtil.publicAddress.apply(idUser, true);
-        final String ipV6 = ServiceUtil.publicAddress.apply(idUser, false);
-
-        boolean retry = false;
-        for (String idConf : userDomains) {
-            if (cancelled.getAsBoolean()) return retry;
-            try {
-                retry |= syncConfiguration(idUser, idConf, configurationSetting, ipV4, ipV6, cancelled);
-            } catch (RuntimeException e) {
-                retry = true;
-                LogAPI.error(CHANNEL, "cycle DDNS : configuration " + idConf + " de " + idUser + " en échec", e);
+            final Setting configurationSetting = getConfigurationSetting(idUser);
+            final PublicAddresses addresses = new PublicAddresses(idUser);
+            boolean retry = false;
+            for (String idConf : userDomains) {
+                if (cancelled.getAsBoolean()) return retry;
+                try {
+                    retry |= syncConfiguration(idUser, idConf, configurationSetting, addresses, cancelled);
+                } catch (RuntimeException e) {
+                    retry = true;
+                    LogAPI.error(CHANNEL, "cycle DDNS : configuration " + idConf + " de " + idUser + " en échec", e);
+                }
             }
+            return retry;
+        } finally {
+            work.end(account);
         }
-        return retry;
     }
 
     /** @return vrai s'il faut y revenir bientôt : une panne passagère, ou un domaine occupé par une autre écriture */
-    private boolean syncConfiguration(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {
-        if (!domainsInProgress.add(idConf)) return true;
+    private boolean syncConfiguration(String idUser, String idConf, Setting setting, PublicAddresses addresses, BooleanSupplier cancelled) {
+        if (!work.begin(idConf, idUser, Thread.currentThread())) return true;
         try {
-            return syncEntries(idUser, idConf, setting, ipV4, ipV6, cancelled);
+            return syncEntries(idUser, idConf, setting, addresses, cancelled);
         } finally {
             finishDomain(idConf);
         }
     }
 
+    /** L'alerte lit la base : elle part avant que le travail soit déclaré fini. */
     private void finishDomain(String idConf) {
-        domainsInProgress.remove(idConf);
+        try {
+            AlertService.domainFinished(idConf);
+        } finally {
+            work.end(idConf);
+        }
         notifyListeners(l -> l.onDomainFinished(idConf));
-        AlertService.domainFinished(idConf);
     }
 
-    private boolean syncEntries(String idUser, String idConf, Setting setting, String ipV4, String ipV6, BooleanSupplier cancelled) {
+    private boolean syncEntries(String idUser, String idConf, Setting setting, PublicAddresses addresses, BooleanSupplier cancelled) {
         final String idRegisterNormalised = RegisterService.getIdRegister(idUser, idConf);
         if (idRegisterNormalised == null) return false; // configuration retirée depuis le chargement des domaines
 
-        final RegisterNormalised normalised = RegisterNormalised.fromIdRegister(idRegisterNormalised);
         final DnsList dnsList = DnsConfigurationService.getAllConfigurationDNS(idUser, idConf);
         if (dnsList == null || dnsList.getDnsList().isEmpty()) return false;
 
+        final RegisterNormalised normalised = RegisterNormalised.fromIdRegister(idRegisterNormalised);
+        final OpenZone zone = InstantUpdate.openZone(normalised, setting, idUser, idConf, addresses);
         boolean retry = false;
         for (DnsEntry dnsItem : dnsList.getDnsList()) {
-            if (cancelled.getAsBoolean()) return retry;
-            retry |= InstantUpdate.syncEntry(dnsItem, normalised, setting, idUser, idConf, ipV4, ipV6,
+            if (cancelled.getAsBoolean() || work.isClosed(idUser)) return retry;
+            retry |= InstantUpdate.syncEntry(dnsItem, zone, idUser, idConf,
                     changed -> notifyListeners(l -> l.onItemProcessed(idConf, changed)));
         }
         return retry;
@@ -392,8 +459,7 @@ public class UpdateService {
                 if (!UserServiceStatus.userEnabled.equals(ServiceUserService.getUserStatus(idUser))) return;
                 final Setting setting = getConfigurationSetting(idUser);
                 if (!setting.isFirstRunRunning()) return;
-                syncConfiguration(idUser, idConf, setting, ServiceUtil.publicAddress.apply(idUser, true),
-                        ServiceUtil.publicAddress.apply(idUser, false), () -> false);
+                syncConfiguration(idUser, idConf, setting, new PublicAddresses(idUser), () -> false);
             } catch (RuntimeException e) {
                 LogAPI.error(CHANNEL, "mise à jour immédiate de " + idConf + " en échec", e);
             }
@@ -406,17 +472,17 @@ public class UpdateService {
      */
     public DomainUpdate updateDomainNow(String idUser, String idConf) {
         if (!UserServiceStatus.userEnabled.equals(ServiceUserService.getUserStatus(idUser))) return DomainUpdate.USER_INACTIVE;
-        if (!domainsInProgress.add(idConf)) return DomainUpdate.ALREADY_RUNNING;
-        Thread.ofVirtual().name("dns-on-demand-" + idConf).start(() -> {
+        final Thread update = Thread.ofVirtual().name("dns-on-demand-" + idConf).unstarted(() -> {
             try {
-                syncEntries(idUser, idConf, getConfigurationSetting(idUser), ServiceUtil.publicAddress.apply(idUser, true),
-                        ServiceUtil.publicAddress.apply(idUser, false), () -> false);
+                syncEntries(idUser, idConf, getConfigurationSetting(idUser), new PublicAddresses(idUser), () -> false);
             } catch (RuntimeException e) {
                 LogAPI.error(CHANNEL, "mise à jour demandée de " + idConf + " en échec", e);
             } finally {
                 finishDomain(idConf);
             }
         });
+        if (!work.begin(idConf, idUser, update)) return DomainUpdate.ALREADY_RUNNING;
+        update.start();
         return DomainUpdate.STARTED;
     }
 
@@ -426,12 +492,12 @@ public class UpdateService {
      *
      * @return vide si le domaine est en cours de traitement ; rien n'a alors été fait
      */
-    <T> Optional<T> whileIdle(String idConf, Supplier<T> write) {
-        if (!domainsInProgress.add(idConf)) return Optional.empty();
+    <T> Optional<T> whileIdle(String idUser, String idConf, Supplier<T> write) {
+        if (!work.begin(idConf, idUser, Thread.currentThread())) return Optional.empty();
         try {
             return Optional.of(write.get());
         } finally {
-            domainsInProgress.remove(idConf);
+            work.end(idConf);
         }
     }
 
@@ -446,6 +512,11 @@ public class UpdateService {
         submitCycle(List.copyOf(clocks.keySet()), inFlight);
     }
 
+
+    /** L'état vu par l'horloge ou un cycle ; ignoré si le moteur qui les a lancés s'est arrêté entre-temps. */
+    private synchronized void changeStatus(long started, SyncState newStatus) {
+        if (generation.get() == started) changeStatus(newStatus);
+    }
 
     private void changeStatus(SyncState newStatus) {
         this.currentStatus = newStatus;

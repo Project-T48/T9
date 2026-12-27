@@ -51,11 +51,13 @@ public class StartupListener implements ServletContextListener {
      * <p>Le détecteur de réseau n'était jamais arrêté : son fil pouvait retenir la machine virtuelle à
      * l'arrêt du serveur, et survivait à un redéploiement. L'ordonnanceur que l'arrêt tentait de fermer,
      * lui, n'était jamais créé.
+     *
+     * <p>Une mise à jour en cours se termine, dix secondes au plus ; ensuite plus rien ne commence.
      */
     static void stopBackgroundServices() {
         BackupScheduler.stop();
         NetworkChangeDetector.getInstance().stop();
-        getInstanceUpdateService().stop();
+        getInstanceUpdateService().shutDown();
         DbParam.stopH2Console();
     }
 }
