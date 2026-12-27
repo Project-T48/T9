@@ -96,16 +96,9 @@ public class ServiceUserService {
     public static void insertOrUpdateUserInService(String idUser) {
         if (idUser == null || idUser.isEmpty()) return;
 
-        UserServiceStatus serviceStatus = repository.loadStatusByUser(idUser);
-        long expirationEnMs = OffsetDateTime.now(ZoneOffset.UTC).plusMonths(6).toInstant().toEpochMilli();
-
-        if (!UserServiceStatus.userDisabledDelay.equals(serviceStatus)) {
-            UserServiceStatus newStatus = UserServiceStatus.userEnabled.equals(serviceStatus)
-                    ? UserServiceStatus.userDisabledManual
-                    : UserServiceStatus.userEnabled;
-
-            repository.saveOrUpdateUser(idUser, expirationEnMs, newStatus);
-        }
+        final UserServiceStatus status = repository.loadStatusByUser(idUser);
+        if (status == UserServiceStatus.userEnabled) addManualDisable(idUser);
+        else if (status != UserServiceStatus.userDisabledDelay) removeManualDisable(idUser);
     }
 
     // ==========================================================================

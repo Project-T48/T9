@@ -172,18 +172,4 @@ public class RegisterNormalisedService<T> {
         entry.getInternalData().setSyncState(SyncState.SKIPPED);
         entry.getInternalData().setLastError(null);
     }
-
-    /**
-     * Récupère une configuration spécifique typée par son ID depuis H2.
-     */
-    public T getConfigurationConf(String idUser, String idConf) {
-        return service.getConfiguration(idUser, idConf);
-    }
-
-    /**
-     * Récupère l'intégralité des configurations enregistrées pour ce fournisseur.
-     */
-    public ArrayList<T> getAllConfigurationConf(String idUser) {
-        return service.getAllConfigurations(idUser);
-    }
 }

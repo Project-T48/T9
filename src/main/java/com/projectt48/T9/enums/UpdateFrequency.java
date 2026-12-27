@@ -17,26 +17,7 @@ public enum UpdateFrequency {
         this.delay = delay;
     }
 
-    /**
-     * Retrouve une fréquence via son délai en secondes.
-     */
-    public static UpdateFrequency fromDelay(int delay) {
-        for (UpdateFrequency freq : UpdateFrequency.values()) {
-            if (freq.getDelay() == delay) {
-                return freq;
-            }
-        }
-        return HOURLY; // Valeur par défaut
-    }
-
     public int getDelay() {
         return delay;
-    }
-
-    /**
-     * Retourne le délai converti en millisecondes.
-     */
-    public long getDelayInMs() {
-        return (long) this.delay * 1000;
     }
 }

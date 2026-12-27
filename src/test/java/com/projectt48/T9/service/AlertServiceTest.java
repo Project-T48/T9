@@ -1,5 +1,8 @@
 package com.projectt48.T9.service;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.projectt48.T9.db.AccountDataBase;
 import com.projectt48.T9.db.DbParam;
 import com.projectt48.T9.db.ServiceUserDataBase;
 import com.projectt48.T9.db.ServiceUserDataBase.UserServiceStatus;
@@ -9,7 +12,6 @@ import com.projectt48.T9.records.AlertSetting;
 import com.projectt48.T9.records.EntryChange;
 import com.projectt48.T9.service.AlertService.Delivery;
 import com.sun.net.httpserver.HttpServer;
-import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +48,7 @@ class AlertServiceTest {
     private static final Object TEXTS = AlertService.texts;
     private static final UnaryOperator<String> NAMES = AlertService.accountNames;
 
-    private final BlockingQueue<JSONObject> received = new LinkedBlockingQueue<>();
+    private final BlockingQueue<JsonObject> received = new LinkedBlockingQueue<>();
     /** Les réponses à donner, dans l'ordre ; ensuite 204. */
     private final Queue<Integer> answers = new ConcurrentLinkedQueue<>();
     private HttpServer server;
@@ -59,7 +61,7 @@ class AlertServiceTest {
         AlertService.accountNames = idUser -> "nom de " + idUser;
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
-            received.add(new JSONObject(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
+            received.add(JsonParser.parseString(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject());
             final Integer status = answers.poll();
             exchange.sendResponseHeaders(status == null ? 204 : status, -1);
             exchange.close();
@@ -85,11 +87,11 @@ class AlertServiceTest {
         changed("other", "other.test", SyncState.SYNCED, SyncState.ERROR, "HTTP 500");
         AlertService.domainFinished("conf");
 
-        final JSONObject message = next();
-        assertEquals(12, message.getJSONArray("failed").length());
-        assertEquals("back.test", message.getJSONArray("recovered").getJSONObject(0).getString("name"));
-        final String text = message.getString("text");
-        assertEquals(text, message.getString("content"));
+        final JsonObject message = next();
+        assertEquals(12, message.getAsJsonArray("failed").size());
+        assertEquals("back.test", message.getAsJsonArray("recovered").get(0).getAsJsonObject().get("name").getAsString());
+        final String text = message.get("text").getAsString();
+        assertEquals(text, message.get("content").getAsString());
         assertTrue(text.startsWith("T9PanelAlertTextFailed 12\n- e0.test : SyncState_ERROR — HTTP 403\n"), text);
         assertTrue(text.contains("\nT9PanelAlertTextMore 2\nT9PanelAlertTextRecovered 1\n- back.test"), text);
         assertFalse(text.contains("e10.test"));
@@ -113,21 +115,21 @@ class AlertServiceTest {
         assertEquals(List.of("alice", "bob"), activeAt(end - 30 * DAY - 1));
         assertNone();
         assertEquals(List.of("alice", "bob"), activeAt(end - 30 * DAY));
-        final JSONObject first = next();
-        assertEquals("accounts", first.getString("event"));
-        assertEquals("T9PanelAlertTextExpiring 1\n- nom de alice : 27 juin 2027\nT9PanelAlertTextExpiringHelp", first.getString("text"));
-        assertEquals("2027-06-27T10:00:00Z", first.getJSONArray("expiring").getJSONObject(0).getString("expiresAt"));
+        final JsonObject first = next();
+        assertEquals("accounts", first.get("event").getAsString());
+        assertEquals("T9PanelAlertTextExpiring 1\n- nom de alice : 27 juin 2027\nT9PanelAlertTextExpiringHelp", first.get("text").getAsString());
+        assertEquals("2027-06-27T10:00:00Z", first.getAsJsonArray("expiring").get(0).getAsJsonObject().get("expiresAt").getAsString());
 
         activeAt(end - 29 * DAY);
         activeAt(end - 8 * DAY);
         assertNone();
         activeAt(end - 7 * DAY);
-        assertTrue(next().getString("text").startsWith("T9PanelAlertTextExpiring 1"));
+        assertTrue(next().get("text").getAsString().startsWith("T9PanelAlertTextExpiring 1"));
         activeAt(end - 1);
         assertNone();
 
         assertEquals(List.of("bob"), activeAt(end));
-        assertEquals("T9PanelAlertTextStopped 1\n- nom de alice : 27 juin 2027\nT9PanelAlertTextStoppedHelp", next().getString("text"));
+        assertEquals("T9PanelAlertTextStopped 1\n- nom de alice : 27 juin 2027\nT9PanelAlertTextStoppedHelp", next().get("text").getAsString());
         assertEquals(List.of(new EntryChange("alice", EntryChange.WHOLE_ACCOUNT, SyncState.STOPPED, null, end)), HistoryService.changes("alice", 10));
         assertEquals(UserServiceStatus.userDisabledDelay, ServiceUserService.getUserStatus("alice"));
         activeAt(end + DAY);
@@ -139,14 +141,14 @@ class AlertServiceTest {
         final long end = Instant.parse("2027-06-27T10:00:00Z").toEpochMilli();
         accounts(Map.of("alice", end));
         activeAt(end - 3 * DAY);
-        assertTrue(next().getString("text").startsWith("T9PanelAlertTextExpiring 1"));
+        assertTrue(next().get("text").getAsString().startsWith("T9PanelAlertTextExpiring 1"));
 
         new ServiceUserDataBase().saveOrUpdateUser("alice", end + 180 * DAY, UserServiceStatus.userEnabled);
         assertEquals(List.of("alice"), activeAt(end));
         assertNone();
         activeAt(end + 160 * DAY);
 
-        assertTrue(next().getString("text").startsWith("T9PanelAlertTextExpiring 1"));
+        assertTrue(next().get("text").getAsString().startsWith("T9PanelAlertTextExpiring 1"));
     }
 
     @Test
@@ -154,8 +156,8 @@ class AlertServiceTest {
         answers.addAll(List.of(503, 429));
         AlertService.backupFailed("disque plein");
 
-        assertEquals("T9PanelAlertTextBackupFailed — disque plein", next().getString("text"));
-        assertEquals("backup.failed", next().getString("event"));
+        assertEquals("T9PanelAlertTextBackupFailed — disque plein", next().get("text").getAsString());
+        assertEquals("backup.failed", next().get("event").getAsString());
         assertNotNull(next());
         assertNone();
         assertTrue(AlertService.lastDelivery().orElseThrow().accepted());
@@ -209,6 +211,8 @@ class AlertServiceTest {
     /** Les seuls comptes du service, avec leur échéance. */
     private static void accounts(Map<String, Long> ends) throws SQLException {
         final ServiceUserDataBase users = new ServiceUserDataBase();
+        // crée toutes les tables : seule, cette classe ne trouvait pas celle de l'historique
+        new AccountDataBase();
         try (Connection conn = DbParam.getConnection(); Statement stmt = conn.createStatement()) {
             stmt.execute("DELETE FROM userService");
             stmt.execute("DELETE FROM dnsHistory");
@@ -227,8 +231,8 @@ class AlertServiceTest {
         AlertService.entryChanged(idConf, entry, before, detail);
     }
 
-    private JSONObject next() throws InterruptedException {
-        final JSONObject message = received.poll(10, TimeUnit.SECONDS);
+    private JsonObject next() throws InterruptedException {
+        final JsonObject message = received.poll(10, TimeUnit.SECONDS);
         assertNotNull(message, "aucun message reçu");
         return message;
     }

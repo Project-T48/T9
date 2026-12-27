@@ -67,26 +67,4 @@ public interface ConfigurationService<T> {
     default T getConfiguration(@NotNull String idUser, @NotNull String idConf) {
         return SQL_MANAGER.getProviderConfig(idUser, idConf, getModelClass());
     }
-
-    /**
-     * Récupère toutes les configurations associées à ce service.
-     */
-    default ArrayList<T> getAllConfigurations(String idUser) {
-        if (idUser == null || idUser.isEmpty()) return new ArrayList<>();
-
-        ArrayList<Register> allRegisters = getAllConfigurationRegister(idUser);
-        if (allRegisters == null) return null;
-
-        ArrayList<T> confs = new ArrayList<>();
-        for (Register register : allRegisters) {
-            if (register.getIdRegister().equals(getTargetRegisterId())) {
-                for (String idConf : register.getListIdConf()) {
-                    T conf = getConfiguration(idUser, idConf);
-                    if (conf != null) confs.add(conf);
-                }
-                break;
-            }
-        }
-        return confs;
-    }
 }

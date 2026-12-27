@@ -11,9 +11,6 @@ import com.projectt48.T9.projectfiles.Folder;
 public enum CommonDir implements Folder {
     configurationDb("H2-file"),
     T9global("globalBase"),
-    T9user("userBase"),
-    i8nDir("I18N"),
-    resourceDir("resource"),
     userDbConf("DB"),
     // préfixés : noms hérités du temps où la racine de données était partagée avec T10
     configStore("T9-configstore"),

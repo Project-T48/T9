@@ -145,28 +145,6 @@ public class ServiceUserDataBase {
         }
     }
 
-    public HashMap<String, Long> loadExpiredUsers(long maintenantEnMs) {
-        HashMap<String, Long> map = new HashMap<>();
-        String selectSQL = """
-                    SELECT idUser, dateExpire 
-                    FROM userService 
-                    WHERE statusUser = ? AND dateExpire < ?;
-                """;
-
-        try (Connection conn = getConnection(); PreparedStatement stmt = conn.prepareStatement(selectSQL)) {
-            stmt.setString(1, UserServiceStatus.userEnabled.name());
-            stmt.setLong(2, maintenantEnMs);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) {
-                    map.putIfAbsent(rs.getString("idUser"), rs.getLong("dateExpire"));
-                }
-            }
-        } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "utilisateurs du service : opération en échec", e);
-        }
-        return map;
-    }
-
     public enum UserServiceStatus {
         userDisabledManual, userEnabled, userDisabledDelay
     }

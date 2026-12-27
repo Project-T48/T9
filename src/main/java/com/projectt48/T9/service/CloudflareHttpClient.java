@@ -7,7 +7,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.projectt48.T9.enums.Length;
-import com.projectt48.T9.enums.InternalString;
 import com.projectt48.T9.enums.IpSupport;
 import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.model.CloudflareConf;
@@ -16,9 +15,6 @@ import com.projectt48.T9.records.RecordType;
 import jakarta.annotation.Nonnull;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -50,8 +46,9 @@ public class CloudflareHttpClient {
     private static final int PAGE_SIZE = 100;
     private static final int MAX_PAGES = 10_000;
 
+    static final String ZONES_URL = "https://api.cloudflare.com/client/v4/zones/";
     /** L'adresse de l'API. Seuls les tests la remplacent, par un serveur local. */
-    static String zonesUrl = InternalString.urlVerifyCloudFlare.getValue();
+    static String zonesUrl = ZONES_URL;
 
     /**
      * Un client pour tout le processus. Chaque requête créait le sien, jamais fermé : ses fils et son
@@ -278,15 +275,18 @@ public class CloudflareHttpClient {
 
     /** @return vide si Cloudflare a créé l'enregistrement, sinon la raison de son refus */
     static Optional<Refusal> createRecord(CloudflareConf conf, String type, String name, String address, int ttl, boolean proxied) throws Exception {
-        return refusal(exchange(zoneUrl(conf) + "/dns_records", conf.getTokenAuth(), "POST", new JSONObject()
-                .put("type", type).put("name", name).put("content", address)
-                .put("ttl", cloudflareTtl(ttl, proxied)).put("proxied", proxied).toString(), UPDATE_TIMEOUT_MS));
+        final JsonObject record = settings(ttl, proxied);
+        record.addProperty("type", type);
+        record.addProperty("name", name);
+        record.addProperty("content", address);
+        return refusal(exchange(zoneUrl(conf) + "/dns_records", conf.getTokenAuth(), "POST", record.toString(), UPDATE_TIMEOUT_MS));
     }
 
     /** @return vide si Cloudflare a accepté l'adresse, sinon la raison de son refus */
     static Optional<Refusal> changeAddress(CloudflareConf conf, String idRecord, String address) throws Exception {
-        return refusal(exchange(zoneUrl(conf) + "/dns_records/" + idRecord, conf.getTokenAuth(), "PATCH",
-                new JSONObject().put("content", address).toString(), UPDATE_TIMEOUT_MS));
+        final JsonObject record = new JsonObject();
+        record.addProperty("content", address);
+        return patch(conf, idRecord, record);
     }
 
     /**
@@ -295,8 +295,18 @@ public class CloudflareHttpClient {
      * @return vide si Cloudflare a accepté, sinon la raison de son refus
      */
     static Optional<Refusal> changeRecord(CloudflareConf conf, String idRecord, int ttl, boolean proxied) throws Exception {
-        return refusal(exchange(zoneUrl(conf) + "/dns_records/" + idRecord, conf.getTokenAuth(), "PATCH", new JSONObject()
-                .put("ttl", cloudflareTtl(ttl, proxied)).put("proxied", proxied).toString(), UPDATE_TIMEOUT_MS));
+        return patch(conf, idRecord, settings(ttl, proxied));
+    }
+
+    private static JsonObject settings(int ttl, boolean proxied) {
+        final JsonObject record = new JsonObject();
+        record.addProperty("ttl", cloudflareTtl(ttl, proxied));
+        record.addProperty("proxied", proxied);
+        return record;
+    }
+
+    private static Optional<Refusal> patch(CloudflareConf conf, String idRecord, JsonObject changes) throws Exception {
+        return refusal(exchange(zoneUrl(conf) + "/dns_records/" + idRecord, conf.getTokenAuth(), "PATCH", changes.toString(), UPDATE_TIMEOUT_MS));
     }
 
     /** « HTTP 400 — An identical record already exists. » : le code seul ne dit pas quoi corriger. */
@@ -304,9 +314,9 @@ public class CloudflareHttpClient {
         if (response.statusCode() >= 200 && response.statusCode() < 300) return Optional.empty();
         String reason = "";
         try {
-            final JSONArray errors = new JSONObject(response.body()).optJSONArray("errors");
-            if (errors != null && !errors.isEmpty()) reason = errors.getJSONObject(0).optString("message");
-        } catch (JSONException notCloudflare) {
+            final JsonArray errors = JsonParser.parseString(response.body()).getAsJsonObject().getAsJsonArray("errors");
+            if (errors != null && !errors.isEmpty()) reason = text(errors.get(0).getAsJsonObject(), "message");
+        } catch (RuntimeException notCloudflare) {
             // un relais a répondu à sa place : le code suffit
         }
         return Optional.of(new Refusal("HTTP " + response.statusCode() + (reason.isBlank() ? "" : " — " + reason.substring(0, Math.min(reason.length(), 200))),

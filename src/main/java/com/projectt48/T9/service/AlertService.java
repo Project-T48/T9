@@ -1,5 +1,7 @@
 package com.projectt48.T9.service;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.projectt48.T9.context.I18n;
 import com.projectt48.T9.db.AlertDataBase;
 import com.projectt48.T9.enums.LogChannel;
@@ -8,8 +10,6 @@ import com.projectt48.T9.model.DnsEntry;
 import com.projectt48.T9.records.AlertSetting;
 import com.projectt48.T9.records.ServiceUser;
 import com.projectt48.logFacility.LogAPI;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.io.IOException;
 import java.net.URI;
@@ -150,7 +150,10 @@ public final class AlertService {
                 recovered.stream().limit(LISTED).forEach(one -> lines.add("- " + one.name()));
                 if (recovered.size() > LISTED) lines.add(text("T9PanelAlertTextMore", locale).formatted(recovered.size() - LISTED));
             }
-            return message("dns", String.join("\n", lines)).put("failed", describe(failed)).put("recovered", describe(recovered));
+            final JsonObject message = message("dns", String.join("\n", lines));
+            message.add("failed", describe(failed));
+            message.add("recovered", describe(recovered));
+            return message;
         });
     }
 
@@ -162,7 +165,10 @@ public final class AlertService {
             final List<String> lines = new ArrayList<>();
             addAccounts(lines, expiring, "T9PanelAlertTextExpiring", "T9PanelAlertTextExpiringHelp", locale, date);
             addAccounts(lines, stopped, "T9PanelAlertTextStopped", "T9PanelAlertTextStoppedHelp", locale, date);
-            return message("accounts", String.join("\n", lines)).put("expiring", describeAccounts(expiring)).put("stopped", describeAccounts(stopped));
+            final JsonObject message = message("accounts", String.join("\n", lines));
+            message.add("expiring", describeAccounts(expiring));
+            message.add("stopped", describeAccounts(stopped));
+            return message;
         });
     }
 
@@ -186,21 +192,21 @@ public final class AlertService {
     /** Un seul envoi, à l'adresse enregistrée ; le résultat arrive hors du fil de l'appelant. */
     public static void test(Consumer<Delivery> result) {
         final AlertSetting setting = setting().orElseThrow(() -> new IllegalStateException("aucune adresse d'alerte"));
-        final JSONObject message = message("test", text("T9PanelAlertTextTest", Locale.forLanguageTag(setting.language())));
+        final JsonObject message = message("test", text("T9PanelAlertTextTest", Locale.forLanguageTag(setting.language())));
         Thread.ofVirtual().name("alert-test").start(() -> result.accept(post(setting, message)));
     }
 
     // ---------------------------------------------------------------- l'envoi
 
     private interface Message {
-        JSONObject in(Locale locale);
+        JsonObject in(Locale locale);
     }
 
     private static void announce(Message message) {
         try {
             final AlertSetting setting = setting().orElse(null);
             if (setting == null) return;
-            final JSONObject content = message.in(Locale.forLanguageTag(setting.language()));
+            final JsonObject content = message.in(Locale.forLanguageTag(setting.language()));
             Thread.ofVirtual().name("alert").start(() -> deliver(content));
         } catch (RuntimeException e) {
             // celui qui signale est en plein travail : son cycle ou sa sauvegarde continue
@@ -209,7 +215,7 @@ public final class AlertService {
     }
 
     /** Relit l'adresse à chaque essai : changée ou retirée entre-temps, l'ancienne ne reçoit plus rien. */
-    private static void deliver(JSONObject message) {
+    private static void deliver(JsonObject message) {
         try {
             for (int attempt = 0; ; attempt++) {
                 final AlertSetting setting = setting().orElse(null);
@@ -228,7 +234,7 @@ public final class AlertService {
         }
     }
 
-    private static Delivery post(AlertSetting setting, JSONObject message) {
+    private static Delivery post(AlertSetting setting, JsonObject message) {
         String detail;
         boolean accepted = false;
         try {
@@ -256,26 +262,35 @@ public final class AlertService {
     }
 
     /** {@code text} et {@code content} portent le même message : l'un ou l'autre selon le service qui le reçoit. */
-    private static JSONObject message(String event, String text) {
+    private static JsonObject message(String event, String text) {
         final String shown = text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) + "…" : text;
-        return new JSONObject().put("application", T9ConfigStore.APPLICATION).put("event", event)
-                .put("text", shown).put("content", shown);
+        final JsonObject message = new JsonObject();
+        message.addProperty("application", T9ConfigStore.APPLICATION);
+        message.addProperty("event", event);
+        message.addProperty("text", shown);
+        message.addProperty("content", shown);
+        return message;
     }
 
-    private static JSONArray describe(List<News> entries) {
-        final JSONArray array = new JSONArray();
+    private static JsonArray describe(List<News> entries) {
+        final JsonArray array = new JsonArray();
         for (News one : entries) {
-            array.put(new JSONObject().put("name", one.name()).put("state", one.state().name())
-                    .put("detail", one.detail() == null ? "" : one.detail()));
+            final JsonObject entry = new JsonObject();
+            entry.addProperty("name", one.name());
+            entry.addProperty("state", one.state().name());
+            entry.addProperty("detail", one.detail() == null ? "" : one.detail());
+            array.add(entry);
         }
         return array;
     }
 
-    private static JSONArray describeAccounts(List<ServiceUser> users) {
-        final JSONArray array = new JSONArray();
+    private static JsonArray describeAccounts(List<ServiceUser> users) {
+        final JsonArray array = new JsonArray();
         for (ServiceUser user : users) {
-            array.put(new JSONObject().put("name", accountNames.apply(user.idUser()))
-                    .put("expiresAt", Instant.ofEpochMilli(user.expiresAt()).toString()));
+            final JsonObject account = new JsonObject();
+            account.addProperty("name", accountNames.apply(user.idUser()));
+            account.addProperty("expiresAt", Instant.ofEpochMilli(user.expiresAt()).toString());
+            array.add(account);
         }
         return array;
     }

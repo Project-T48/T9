@@ -1,0 +1,13 @@
+# Ce que Maven, Vaadin et IntelliJ refont à chaque construction
+target/
+out/
+node_modules/
+src/main/frontend/generated/
+*.iml
+
+# Les traces d'un T9 lancé d'ici
+tomcat.*/
+*.log
+
+# src/main/bundles/prod.bundle reste suivi : à jour, il permet de construire sans Node et quatre fois plus
+# vite. Une construction de production le refait quand l'interface a changé : l'enregistrer alors.

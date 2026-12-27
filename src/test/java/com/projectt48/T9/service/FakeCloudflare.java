@@ -1,12 +1,12 @@
 package com.projectt48.T9.service;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.projectt48.T9.db.AccountDataBase;
 import com.projectt48.T9.db.DbParam;
-import com.projectt48.T9.enums.InternalString;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -76,7 +77,7 @@ final class FakeCloudflare implements AutoCloseable {
 
     @Override
     public void close() {
-        CloudflareHttpClient.zonesUrl = InternalString.urlVerifyCloudFlare.getValue();
+        CloudflareHttpClient.zonesUrl = CloudflareHttpClient.ZONES_URL;
         server.stop(0);
     }
 
@@ -84,22 +85,24 @@ final class FakeCloudflare implements AutoCloseable {
         final String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         final String path = exchange.getRequestURI().getPath();
         final String query = exchange.getRequestURI().getQuery();
-        JSONObject answer = new JSONObject();
+        JsonObject answer = new JsonObject();
         int status = 200;
         if (outage != 0) {
             status = outage;
         } else if (!("Bearer " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
             status = 403;
         } else if (path.endsWith("/zone1")) {
-            answer.put("result", new JSONObject().put("name", "exemple.test"));
+            final JsonObject named = new JsonObject();
+            named.addProperty("name", "exemple.test");
+            answer.add("result", named);
         } else if (!exchange.getRequestMethod().equals("GET")) {
             attempts.incrementAndGet();
             if (cutsWrites) {
                 exchange.close();
                 return;
             }
-            final JSONObject sent = new JSONObject(body);
-            final String kind = exchange.getRequestMethod() + " " + (sent.has("type") ? sent.getString("type") : recordAt(path).getString("type"));
+            final JsonObject sent = JsonParser.parseString(body).getAsJsonObject();
+            final String kind = exchange.getRequestMethod() + " " + (sent.has("type") ? text(sent, "type") : text(recordAt(path), "type"));
             if (lostRequests.remove(kind)) {
                 outage = outageAfterLoss;
                 exchange.close();
@@ -114,20 +117,19 @@ final class FakeCloudflare implements AutoCloseable {
             }
             if (write == null) {
                 status = 400;
-                answer = new JSONObject("{\"success\":false,\"errors\":[{\"code\":81058,\"message\":\"refus de test\"}]}");
+                answer = JsonParser.parseString("{\"success\":false,\"errors\":[{\"code\":81058,\"message\":\"refus de test\"}]}").getAsJsonObject();
             } else {
                 writes.add(write);
-                answer.put("result", new JSONObject());
+                answer.add("result", new JsonObject());
             }
             await(answersWait);
         } else {
             reads.incrementAndGet();
             final String name = query != null && query.startsWith("name=")
                     ? URLDecoder.decode(query.substring(5), StandardCharsets.UTF_8) : null;
-            answer.put("result", new JSONArray(zone.stream()
-                    .filter(line -> name == null || line.split(" ")[1].equals(name))
-                    .map(this::record)
-                    .collect(Collectors.toList())));
+            final JsonArray records = new JsonArray();
+            zone.stream().filter(line -> name == null || line.split(" ")[1].equals(name)).map(this::record).forEach(records::add);
+            answer.add("result", records);
         }
         final byte[] bytes = answer.toString().getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(status, bytes.length);
@@ -144,38 +146,48 @@ final class FakeCloudflare implements AutoCloseable {
         }
     }
 
-    private JSONObject recordAt(String path) {
+    private JsonObject recordAt(String path) {
         return record(zone.get(Integer.parseInt(path.substring(path.lastIndexOf('/') + 1))));
     }
 
-    private JSONObject record(String line) {
+    private JsonObject record(String line) {
         final String[] parts = line.split(" ");
-        return new JSONObject().put("id", String.valueOf(zone.indexOf(line)))
-                .put("type", parts[0]).put("name", parts[1]).put("content", parts[2])
-                .put("ttl", parts.length > 3 ? Integer.parseInt(parts[3]) : 1)
-                .put("proxied", parts.length > 4 && Boolean.parseBoolean(parts[4]));
+        final JsonObject record = new JsonObject();
+        record.addProperty("id", String.valueOf(zone.indexOf(line)));
+        record.addProperty("type", parts[0]);
+        record.addProperty("name", parts[1]);
+        record.addProperty("content", parts[2]);
+        record.addProperty("ttl", parts.length > 3 ? Integer.parseInt(parts[3]) : 1);
+        record.addProperty("proxied", parts.length > 4 && Boolean.parseBoolean(parts[4]));
+        return record;
     }
 
     /** @return l'écriture faite ; {@code null} si elle est refusée, la zone n'ayant pas changé */
-    private String write(String method, String path, JSONObject sent) {
+    private String write(String method, String path, JsonObject sent) {
         if (method.equals("POST")) {
-            final String line = sent.getString("type") + " " + sent.getString("name") + " " + sent.getString("content")
-                    + " " + sent.getInt("ttl") + " " + sent.getBoolean("proxied");
+            final String line = line(sent);
             if (refused.test("POST " + line) || exists(line)) return null;
             zone.add(line);
             return "POST " + line;
         }
         final int index = Integer.parseInt(path.substring(path.lastIndexOf('/') + 1));
-        final JSONObject record = record(zone.get(index));
-        final String write = "PATCH " + (sent.has("content") ? sent.getString("content")
-                : record.getString("type") + " " + sent.getInt("ttl") + " " + sent.getBoolean("proxied"));
+        final JsonObject record = record(zone.get(index));
+        final String write = "PATCH " + (sent.has("content") ? text(sent, "content")
+                : text(record, "type") + " " + text(sent, "ttl") + " " + text(sent, "proxied"));
         if (refused.test(write)) return null;
-        sent.keySet().forEach(key -> record.put(key, sent.get(key)));
-        final String line = record.getString("type") + " " + record.getString("name") + " " + record.getString("content")
-                + " " + record.getInt("ttl") + " " + record.getBoolean("proxied");
+        sent.keySet().forEach(key -> record.add(key, sent.get(key)));
+        final String line = line(record);
         if (sent.has("content") && exists(line)) return null;
         zone.set(index, line);
         return write;
+    }
+
+    private static String line(JsonObject record) {
+        return Stream.of("type", "name", "content", "ttl", "proxied").map(key -> text(record, key)).collect(Collectors.joining(" "));
+    }
+
+    private static String text(JsonObject record, String key) {
+        return record.get(key).getAsString();
     }
 
     /** Cloudflare refuse deux enregistrements du même type, du même nom et de la même adresse. */

@@ -61,7 +61,6 @@ public final class Dependencies {
             new Dependency("org.bouncycastle", "bcpkix-jdk18on", "Bouncy Castle PKIX",
                     "© The Legion of the Bouncy Castle Inc.", "Bouncy Castle License"),
             new Dependency("com.google.code.gson", "gson", "Gson", "© Google Inc.", APACHE),
-            new Dependency("org.json", "json", "JSON-java", "© JSON.org", "Public Domain"),
             new Dependency("org.yaml", "snakeyaml", "SnakeYAML", "© Andrey Somov", APACHE),
             new Dependency("org.apache.commons", "commons-compress", "Apache Commons Compress", ASF, APACHE),
             new Dependency("com.github.luben", "zstd-jni", "zstd-jni", "© Luben Karavelov, © Meta Platforms", "BSD 2-Clause"),
@@ -69,13 +68,8 @@ public final class Dependencies {
             new Dependency("jakarta.annotation", "jakarta.annotation-api", "Jakarta Annotations", ECLIPSE, EPL_GPL),
             new Dependency("jakarta.validation", "jakarta.validation-api", "Jakarta Validation", ECLIPSE, APACHE),
             new Dependency("jakarta.servlet", "jakarta.servlet-api", "Jakarta Servlet", ECLIPSE, EPL_GPL),
-            new Dependency("jakarta.servlet.jsp.jstl", "jakarta.servlet.jsp.jstl-api", "Jakarta Standard Tag Library API",
-                    ECLIPSE, EPL_GPL),
-            new Dependency("org.glassfish.web", "jakarta.servlet.jsp.jstl", "Jakarta Standard Tag Library", ECLIPSE, EPL_GPL),
             new Dependency("org.jetbrains", "annotations", "JetBrains Annotations", "© JetBrains s.r.o.", APACHE),
-            new Dependency("com.google.guava", "guava", "Guava", "© The Guava Authors", APACHE),
-            new Dependency("commons-net", "commons-net", "Apache Commons Net", ASF, APACHE),
-            new Dependency("com.github.mwiede", "jsch", "JSch", "© JCraft, Inc.", "BSD / ISC"));
+            new Dependency("com.google.guava", "guava", "Guava", "© The Guava Authors", APACHE));
 
     private Dependencies() {
     }

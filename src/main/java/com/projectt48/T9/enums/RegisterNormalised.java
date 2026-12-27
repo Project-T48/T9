@@ -37,11 +37,6 @@ public enum RegisterNormalised {
         return map.get(idRegister);
     }
 
-    public static RegisterString fromIdRegisterToModel(String idRegister) {
-        RegisterNormalised enumItem = map.get(idRegister);
-        return (enumItem != null) ? enumItem.getValue() : null;
-    }
-
     /**
      * MÉTHODE ABSTRAITE : Supprime définitivement les blocs "switch/case" dans ton gestionnaire.
      * Chaque futur fournisseur (ex: OVH, AWS) retournera ici son propre service.
