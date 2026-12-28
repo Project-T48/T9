@@ -6,7 +6,7 @@
 
     <groupId>com.projectt48</groupId>
     <artifactId>T9</artifactId>
-    <version>1.7.9</version>
+    <version>1.7.10</version>
     <packaging>jar</packaging>
     <name>T9</name>
 
@@ -22,11 +22,12 @@
 
         <vaadin.version>25.4.1</vaadin.version>
 
-        <projectt48.logfacility.version>1.2.9</projectt48.logfacility.version>
-        <projectt48.globalModel.version>1.0.0</projectt48.globalModel.version>
-        <projectt48.t10.version>0.0.188</projectt48.t10.version>
-        <globalEncrypt-vector.version>1.12.3</globalEncrypt-vector.version>
-        <projectt48.vaadinUi.version>3.6.0</projectt48.vaadinUi.version>
+        <projectt48.logfacility.version>1.2.11</projectt48.logfacility.version>
+        <projectt48.globalModel.version>1.0.1</projectt48.globalModel.version>
+        <projectt48.t10.version>0.0.198</projectt48.t10.version>
+        <globalEncrypt-core.version>3.0.5</globalEncrypt-core.version>
+        <globalEncrypt-vector.version>1.13.0</globalEncrypt-vector.version>
+        <projectt48.vaadinUi.version>3.8.0</projectt48.vaadinUi.version>
 
         <tomcat.version>11.0.30</tomcat.version>
         <slf4j.version>2.0.20</slf4j.version>
@@ -48,6 +49,7 @@
 
         <plugin.compiler.version>3.16.0</plugin.compiler.version>
         <plugin.deploy.version>3.2.0</plugin.deploy.version>
+        <plugin.jar.version>3.5.1</plugin.jar.version>
     </properties>
 
     <distributionManagement>
@@ -92,6 +94,14 @@
             <groupId>com.projectt48</groupId>
             <artifactId>T10-vaadin</artifactId>
             <version>${projectt48.t10.version}</version>
+        </dependency>
+
+        <!-- vector amène core 3.0.3, qui refuse ses secrets quand T9 est lancé à la main puis en service :
+             corrigé en 3.0.4 -->
+        <dependency>
+            <groupId>com.projectt48</groupId>
+            <artifactId>globalEncrypt-core</artifactId>
+            <version>${globalEncrypt-core.version}</version>
         </dependency>
 
         <dependency>
@@ -310,6 +320,20 @@
                         <!-- Every project-t48 folder the tests touch, the logs' included, goes under target. -->
                         <ProgramData>${project.build.directory}/program-data</ProgramData>
                     </environmentVariables>
+                </configuration>
+            </plugin>
+            <!-- T9 a deux classes à lancer : sans celle-ci, un outil de déploiement demande laquelle prendre.
+                 Supervisor lance StartedEmbed, et le relance. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>${plugin.jar.version}</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>com.projectt48.T9.server.Supervisor</mainClass>
+                        </manifest>
+                    </archive>
                 </configuration>
             </plugin>
             <plugin>

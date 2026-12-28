@@ -1,7 +1,6 @@
 package com.projectt48.T9.view.part;
 
 import com.projectt48.T10.api.Permissions;
-import com.projectt48.T10.api.Prefs;
 import com.projectt48.T10.security.T10Permissions;
 import com.projectt48.T10.vaadin.api.VaadinMenu;
 import com.projectt48.T9.context.AccountBootstrap;
@@ -18,13 +17,8 @@ import com.projectt48.vaadinUi.components.maincontent.MainContent;
 import com.projectt48.vaadinUi.components.site.SiteFooter;
 import com.projectt48.vaadinUi.components.site.SiteHeader;
 import com.projectt48.vaadinUi.records.NavMenuItem;
-import com.projectt48.vaadinUi.utils.FontAwesomeIcon;
-import com.projectt48.vaadinUi.utils.FontAwesomeStyle;
-import com.projectt48.vaadinUi.utils.T48Theme;
 import com.vaadin.flow.component.Component;
-import com.vaadin.flow.component.HtmlComponent;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
@@ -60,7 +54,7 @@ public final class SiteFrame {
 
         final Div end = new Div();
         end.getStyle().set("display", "flex").set("align-items", "center").set("gap", "var(--space-3)");
-        if (idUser != null) end.add(themeButton(idUser));
+        // il porte aussi le choix clair ou sombre
         end.add(VaadinMenu.create());
 
         final SiteHeader header = new SiteHeader("T9", items(session, idUser))
@@ -108,29 +102,6 @@ public final class SiteFrame {
 
     private static NavMenuItem link(String route, String key) {
         return new NavMenuItem(route, t(key), NavMenuItem.NavCategory.SIMPLE_LINK, t(key));
-    }
-
-    /** Clair ou sombre, gardé dans les préférences du compte : sans compte, rien ne le retiendrait. */
-    private static Button themeButton(String idUser) {
-        final Button button = new Button();
-        showTheme(button, Prefs.isDarkTheme(AccountContext.getRawSession()));
-        button.addClickListener(event -> {
-            final HttpSession session = AccountContext.getRawSession();
-            final boolean dark = !Prefs.isDarkTheme(session);
-            Prefs.updatePreferences(idUser, dark, Prefs.getLocale(session));
-            T48Theme.apply(dark);
-            showTheme(button, dark);
-        });
-        return button;
-    }
-
-    private static void showTheme(Button button, boolean dark) {
-        final HtmlComponent glyph = new HtmlComponent("i");
-        FontAwesomeIcon.of(FontAwesomeStyle.SOLID, dark ? "sun" : "moon").applyTo(glyph);
-        final String text = t(dark ? "themeToLight" : "themeToDark");
-        button.setIcon(glyph);
-        button.setAriaLabel(text);
-        button.setTooltipText(text);
     }
 
     /** Ce que Vaadin affiche quand le serveur ne répond plus — à chaque redémarrage de T9 —, en anglais sinon. */

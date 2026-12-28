@@ -6,6 +6,7 @@ package com.projectt48.T9.context;
 import com.projectt48.T10.api.Events;
 import com.projectt48.T10.api.RealmRegister;
 import com.projectt48.T10.vaadin.api.VaadinMenu;
+import com.projectt48.T10.vaadin.api.VaadinTheme;
 import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.realm.T9;
 import com.projectt48.T9.service.UserLifecycleService;
@@ -31,6 +32,9 @@ public final class AccountBootstrap {
         new RealmRegister().realm(T9.class).register();
         // le menu des comptes est dans l'en-tête de T9, sur ses pages et sur celles de T10
         VaadinMenu.setAutomaticPlacement(false);
+        // sur un téléphone, quatre boutons recouvrent le nom de T9 : « Mon compte » garde ces deux choix
+        VaadinTheme.setCompactToggleInMenu(false);
+        VaadinTheme.setAccentPickerInMenu(false);
 
         // une connexion au realm T9 inscrit l'utilisateur au service DDNS, ou prolonge son
         // activation, et le rattache au moteur s'il est actif. Enregistré une seule fois : la liste

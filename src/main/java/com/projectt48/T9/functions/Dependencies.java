@@ -41,6 +41,7 @@ public final class Dependencies {
             own("T10-vaadin"),
             own("vaadinUi"),
             own("globalModel"),
+            own("globalEncrypt-core"),
             own("globalEncrypt-vector"),
             own("logFacility"),
             new Dependency("com.vaadin", "vaadin", "Vaadin", VAADIN, APACHE + " / Vaadin Commercial License"),

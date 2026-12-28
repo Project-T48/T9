@@ -79,4 +79,30 @@ Le service tourne avec un compte limité, qui n'écrit que dans les dossiers de 
 
 Le compte du service doit pouvoir lire le programme et Java : ne les placez pas dans un dossier personnel.
 
+### Le service ne démarre pas : « Secret refused »
+
+T9 refuse un mot de passe que d'autres peuvent lire. Il s'arrête alors, et la ligne « T9 cannot start » de `t9-service.err.log` dit quel fichier, et à qui il est ouvert :
+
+- **à un groupe** (Utilisateurs, Tout le monde) : c'est souvent le cas après une copie à la main, qui donne aux fichiers les droits du dossier d'arrivée ;
+- **à un compte ajouté à ce seul fichier**, et que son dossier ne nomme pas.
+
+Lancer T9 à la main puis l'installer comme service ne pose plus ce problème depuis la 1.7.10 : les fichiers restent ouverts au compte qui a lancé T9, et le journal le signale. Jusqu'à la 1.7.9, le service les refusait et T9 répondait 404 à toutes les pages : installez la 1.7.10 par-dessus, sans toucher aux droits.
+
+Pour un service qui tourne sous `LocalSystem`, comme ceux de javaDeployFacility, ces commandes ne laissent l'accès qu'au système et au groupe Administrateurs. Arrêtez d'abord tout programme qui emploie logFacility, puis, dans PowerShell ouvert en administrateur :
+
+```powershell
+Stop-Service t9
+foreach ($d in 'T9', 'T10\t9', 'logFacility') {
+    $p = "$env:ProgramData\project-t48\$d"
+    icacls $p /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q
+    icacls $p /remove:g (whoami) /Q
+    icacls $p /remove:g '*S-1-5-32-545' '*S-1-1-0' '*S-1-5-11' /Q
+    icacls $p /setowner '*S-1-5-32-544' /Q
+    icacls "$p\*" /reset /T /C /Q
+}
+Start-Service t9
+```
+
+Rien n'est effacé, et un administrateur garde son accès par son groupe. Si le message nomme un autre compte, retirez-le aussi : `icacls <dossier> /remove:g "MACHINE\compte" /T /C /Q`. N'employez pas ces commandes pour le service installé depuis la console de T9 : il a son propre compte, `NT SERVICE\T9`, et la console lui a déjà donné ses dossiers.
+
 **Un service installé avant la 1.7.4 garde tous ses droits.** Désinstallez-le, puis installez-le de nouveau. Le bouton « État » montre son compte : `LocalSystem` sous Windows, ou aucun compte sous Linux, veut dire qu'il a encore tous les droits.

@@ -11,13 +11,32 @@ import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
 import jakarta.servlet.annotation.WebListener;
 
+import java.util.Optional;
+
 import static com.projectt48.T9.service.UpdateService.getInstanceUpdateService;
 
 @WebListener
 public class StartupListener implements ServletContextListener {
 
+    private static volatile Throwable startFailure;
+
+    /** Pourquoi T9 n'a pas démarré. Tomcat ne donne cette raison qu'à son journal, au milieu du reste. */
+    public static Optional<Throwable> startFailure() {
+        return Optional.ofNullable(startFailure);
+    }
+
     @Override
     public void contextInitialized(ServletContextEvent sce) {
+        startFailure = null;
+        try {
+            start();
+        } catch (RuntimeException | Error failure) {
+            startFailure = failure;
+            throw failure;
+        }
+    }
+
+    private static void start() {
         // déjà fait par StartedEmbed en embarqué ; nécessaire en déploiement WAR
         T9ConfigStore.boot();
         // un redémarrage demandé depuis la console arrête ce qui tourne avant de sortir

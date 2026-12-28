@@ -1,8 +1,8 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3, le troisième en 1.7.4, le quatrième en 1.7.5, le cinquième en 1.7.6, le sixième et dernier en 1.7.7. La 1.7.8 passe à vaadinUi 3.6.0, et la 1.7.9 donne à T9 son icône. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3, le troisième en 1.7.4, le quatrième en 1.7.5, le cinquième en 1.7.6, le sixième et dernier en 1.7.7. La 1.7.8 passe à vaadinUi 3.6.0, la 1.7.9 donne à T9 son icône, et la 1.7.10 passe à vaadinUi 3.8.0 et à T10 0.0.198. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
-Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, à la 3.5.1 avec la 1.7.0, puis à la 3.6.0 avec la 1.7.8.
+Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, à la 3.5.1 avec la 1.7.0, à la 3.6.0 avec la 1.7.8, puis à la 3.8.0 avec la 1.7.10.
 
 ## Comment la revue a été faite
 
@@ -91,7 +91,7 @@ Trois canaux proposés dans « Journaux » (`webSocketSend`, `fonctionPoolConnec
 
 ### 1. Un cadre commun
 
-Fait en 1.3.0 : `SiteFrame`. Le bouton clair / sombre n'apparaît que pour un compte connecté, car T10 garde ce choix dans ses préférences. La console n'est pas proposée à un compte qui n'a pas le droit de l'ouvrir.
+Fait en 1.3.0 : `SiteFrame`. Le choix clair / sombre est dans le menu des comptes de T10 depuis la 1.7.10 ; le mode compact et la couleur se choisissent dans « Mon compte ». La console n'est pas proposée à un compte qui n'a pas le droit de l'ouvrir.
 
 Le realm `T9` implémente `ViewHeaderFooterSupport` (T10-vaadin). Un seul endroit donne alors l'en-tête et le pied à la console, à la connexion, à l'inscription et aux centres de T10. L'accueil et les pages d'erreur prennent les mêmes composants. Le menu des comptes de T10 se place dans l'en-tête et son menu flottant est désactivé.
 
@@ -245,7 +245,7 @@ Chaque lot se livre seul, avec sa version, et laisse T9 utilisable.
 - **vaadinUi 3.4.0** (1.5.0) comble les limites trouvées aux lots 1 et 2, et T9 n'a plus aucun de leurs contournements. Une version plus ancienne ne convient plus : T9 emploie `setAutoHeight`, `addComponentColumn` avec texte de recherche, `setContentFirst` et `LABEL_REVEAL`.
 - **vaadinUi 3.5.1** (1.7.0) donne au bouton d'`ImportRow` un texte et un nom pour un lecteur d'écran, que T9 traduit, et garde à sa place une colonne figée à droite. Les boutons d'une entrée DNS restent donc visibles sans faire défiler ; sur un téléphone, ils sont l'un sous l'autre pour laisser voir le nom, et l'état vient juste après lui.
 - **vaadinUi 3.6.0** (1.7.8) donne à chaque champ d'un formulaire le nom de son libellé, pour un lecteur d'écran, et `createTitle` accepte un niveau de titre. Un champ sans libellé à l'écran doit encore recevoir son nom de T9 (`setAriaLabel`), comme les cases des tableaux.
-- **L'icône de T9** (1.7.9) vient de `docs/icone/T9.png`. Les images employées sont dans `src/main/webapp/icons` : l'icône complète pour l'en-tête (40 et 80 pixels) et pour l'écran d'accueil d'un téléphone (192), et le globe avec « T9 » seul pour l'onglet (16, 32 et 48). Un fond blanc sous le dessin garde le contour des lettres sur un thème sombre. L'en-tête reçoit une image de 40 pixels, parce que vaadinUi 3.6.0 ne réduit pas une image plus grande ; c'est signalé. En mode compact, elle descend de quelques pixels en attendant.
+- **L'icône de T9** (1.7.9) vient de `docs/icone/T9.png`. Les images employées sont dans `src/main/webapp/icons` : l'icône complète pour l'en-tête (40 et 80 pixels) et pour l'écran d'accueil d'un téléphone (192), et le globe avec « T9 » seul pour l'onglet (16, 32 et 48). Un fond blanc sous le dessin garde le contour des lettres sur un thème sombre. L'en-tête reçoit une image de 40 pixels, parce que vaadinUi 3.6.0 ne réduisait pas une image plus grande ; c'est corrigé depuis la 3.6.1.
 - **`Details` n'est pas dans `prod.bundle`.** Depuis la page des versions, chaque construction de production recompile donc l'interface. vaadinUi doit combler cette limite ; `prod.bundle` n'est pas régénéré d'ici là.
 - **Tester sans risque** : `ProgramData` et `T9_DATA_DIR` vers un dossier jetable, port en argument, entrées DNS décochées. Rien ne part alors vers Cloudflare.
 

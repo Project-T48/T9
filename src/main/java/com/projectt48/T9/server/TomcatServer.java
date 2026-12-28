@@ -1,10 +1,12 @@
 package com.projectt48.T9.server;
 
+import com.projectt48.T9.context.StartupListener;
 import com.projectt48.T9.enums.CommonDir;
 import com.projectt48.T9.functions.IpLiteral;
 import com.projectt48.T9.interfaces.Server;
 import com.projectt48.T9.projectfiles.ProjectFiles;
 import com.projectt48.T9.records.InternalSetting;
+import org.apache.catalina.Container;
 import org.apache.catalina.Context;
 import org.apache.catalina.LifecycleException;
 import org.apache.catalina.startup.Tomcat;
@@ -40,6 +42,7 @@ public class TomcatServer implements Server {
         try {
             tomcat = tomcat(address, port, setting);
             tomcat.start();
+            requireStarted(tomcat);
         } catch (IllegalStateException | LifecycleException exception) {
             LOGGER.log(Level.ERROR, "T9 cannot start on " + address.getHostAddress() + ", port " + port
                     + ": " + exception.getMessage(), exception);
@@ -51,6 +54,21 @@ public class TomcatServer implements Server {
         LOGGER.log(Level.INFO, "Application started. " + ServerNetwork.describe(address, port));
         LOGGER.log(Level.INFO, "Hit Ctrl + D or C to stop it...");
         tomcat.getServer().await();
+    }
+
+    /**
+     * Quand l'application web échoue, Tomcat le note et continue sans elle : T9 disait avoir démarré, et répondait
+     * 404 à toutes les pages.
+     *
+     * @throws IllegalStateException avec la raison, si elle ne tourne pas
+     */
+    static void requireStarted(Tomcat tomcat) {
+        final Container application = tomcat.getHost().findChild(DEFAULT_CONTEXT_PATH);
+        if (application != null && application.getState().isAvailable()) return;
+        final Throwable reason = StartupListener.startFailure().orElse(null);
+        throw new IllegalStateException(reason == null
+                ? "its web application did not start, see the errors above"
+                : reason.getMessage(), reason);
     }
 
     private int port(String[] args, int defaultPort) {
