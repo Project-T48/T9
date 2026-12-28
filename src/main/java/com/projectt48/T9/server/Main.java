@@ -4,12 +4,12 @@ import com.projectt48.T9.configstore.ProcessSupervisor;
 import com.projectt48.T9.service.T9ConfigStore;
 
 /**
- * Point d'entrée du service : lance {@link StartedEmbed} sous supervision. Voir
+ * Le programme à lancer, à la main comme en service : il lance {@link StartedEmbed} sous supervision. Voir
  * {@code src/main/dist/service/} pour WinSW et systemd.
  */
-public final class Supervisor {
+public final class Main {
 
-    private Supervisor() {
+    private Main() {
     }
 
     public static void main(String[] args) throws Exception {

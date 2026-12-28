@@ -19,7 +19,7 @@ Si la machine n'a pas d'écran, deux façons d'atteindre la console la première
 - en lançant T9 depuis son dossier avec le port, puis l'adresse. Ces deux arguments l'emportent sur le réglage (sous Windows, `;` remplace `:`) :
 
   ```
-  java -cp "T9.jar:lib/*" com.projectt48.T9.server.Supervisor 5080 0.0.0.0
+  java -cp "T9.jar:lib/*" com.projectt48.T9.server.Main 5080 0.0.0.0
   ```
 
 Dans un conteneur Docker, l'adresse doit être `0.0.0.0` : `127.0.0.1` y désigne le conteneur lui-même.
@@ -104,5 +104,7 @@ Start-Service t9
 ```
 
 Rien n'est effacé, et un administrateur garde son accès par son groupe. Si le message nomme un autre compte, retirez-le aussi : `icacls <dossier> /remove:g "MACHINE\compte" /T /C /Q`. N'employez pas ces commandes pour le service installé depuis la console de T9 : il a son propre compte, `NT SERVICE\T9`, et la console lui a déjà donné ses dossiers.
+
+**La classe à lancer s'appelle `com.projectt48.T9.server.Main` depuis la 1.7.11** ; avant, c'était `Supervisor`. Un service installé depuis la console ou à la main avec une version plus ancienne ne démarre donc plus après la mise à jour : désinstallez-le avant, puis installez-le de nouveau. Un installateur la trouve dans le jar. N'y choisissez pas `StartedEmbed` : T9 marcherait, mais la console ne pourrait plus le redémarrer.
 
 **Un service installé avant la 1.7.4 garde tous ses droits.** Désinstallez-le, puis installez-le de nouveau. Le bouton « État » montre son compte : `LocalSystem` sous Windows, ou aucun compte sous Linux, veut dire qu'il a encore tous les droits.

@@ -1,6 +1,6 @@
 # Essais réels de T9
 
-À faire avec T9 1.7.10 ou plus récent. Les tests automatiques et les essais sur une copie locale passent ; ce qui suit demande un vrai service, une autre machine ou vos droits d'administrateur.
+À faire avec T9 1.7.11 ou plus récent. Les tests automatiques et les essais sur une copie locale passent ; ce qui suit demande un vrai service, une autre machine ou vos droits d'administrateur.
 
 Avant de commencer : prenez un nom sans importance (`essai.votredomaine.fr`), et faites une sauvegarde (**Base de données**, **Sauvegardes**, « Sauvegarder maintenant »).
 
@@ -31,7 +31,9 @@ Le plus important : aucun appel au vrai Cloudflare n'a été fait pendant les co
 
 Les étapes sont dans [INSTALLATION.md](INSTALLATION.md).
 
-- [ ] **À la main, puis en service** : sur la machine où la 1.7.9 répond 404, installez la 1.7.10 par-dessus, sans toucher aux droits des fichiers. T9 doit répondre, avec ses comptes et ses domaines. Arrêtez ensuite le service, lancez T9 à la main, puis redémarrez le service : il doit répondre encore.
+- [x] **À la main, puis en service** : la 1.7.10, installée par-dessus la 1.7.9 qui répondait 404, a remis T9 en marche sans toucher aux droits des fichiers (28 décembre 2026).
+- [ ] **De nouveau à la main** : arrêtez le service, lancez T9 à la main, puis redémarrez le service. Il doit répondre encore.
+- [ ] **Redémarrer depuis la console** : changez un réglage du serveur, puis demandez le redémarrage. T9 doit revenir seul.
 - [ ] **Windows** : installez le service, redémarrez la machine sans ouvrir de session. T9 doit répondre, et « État » doit montrer `NT SERVICE\T9`.
 - [ ] **Linux** : de même, avec le compte `t9`. Votre Ubuntu-24.04 sous WSL peut suffire.
 - [ ] Arrêtez le service pendant une mise à jour : elle doit se terminer proprement.

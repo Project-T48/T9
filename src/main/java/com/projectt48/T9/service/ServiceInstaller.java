@@ -6,7 +6,7 @@ import com.projectt48.T9.projectfiles.ProjectFilesException;
 import com.projectt48.T9.projectfiles.ProjectRoot;
 import com.projectt48.T9.projectfiles.StoredFile;
 import com.projectt48.T9.projectfiles.TemporaryFiles;
-import com.projectt48.T9.server.Supervisor;
+import com.projectt48.T9.server.Main;
 import com.projectt48.T9.server.TomcatServer;
 
 import java.io.File;
@@ -219,7 +219,7 @@ public final class ServiceInstaller {
     static String winswDescriptor() {
         final StringBuilder arguments = new StringBuilder();
         for (String option : jvmOptions()) arguments.append(windowsArgument(option)).append(' ');
-        arguments.append("-cp \"").append(classpath()).append("\" ").append(Supervisor.class.getName());
+        arguments.append("-cp \"").append(classpath()).append("\" ").append(Main.class.getName());
         final StringBuilder variables = new StringBuilder();
         for (ServiceAccount.DataFolder folder : ServiceAccount.dataFolders()) {
             if (folder.given()) variables.append("  <env name=\"").append(folder.variable()).append("\" value=\"")
@@ -284,7 +284,7 @@ public final class ServiceInstaller {
                 + "ExecStartPre=+/bin/chown -R --from=" + ServiceAccount.ROOT + " " + account + ": " + paths + "\n"
                 + "ExecStart=" + systemdArgument(javaExecutable())
                 + jvmOptions().stream().map(option -> " " + systemdArgument(option)).reduce("", String::concat)
-                + " -cp " + systemdArgument(classpath()) + " " + Supervisor.class.getName() + "\n"
+                + " -cp " + systemdArgument(classpath()) + " " + Main.class.getName() + "\n"
                 + "# 143: the JVM stopped by systemctl stop, which is not a failure.\n"
                 + "SuccessExitStatus=143\n"
                 + "Restart=on-failure\n"

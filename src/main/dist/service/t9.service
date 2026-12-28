@@ -23,7 +23,7 @@ WorkingDirectory=/opt/t9
 # T9 lancé à la main en root laisse des fichiers à root : ils sont rendus à t9 à chaque démarrage.
 ExecStartPre=+/bin/mkdir -p -m 700 /var/lib/project-t48/T9 /var/lib/project-t48/T10 /var/lib/project-t48/logFacility
 ExecStartPre=+/bin/chown -R --from=root t9: /var/lib/project-t48/T9 /var/lib/project-t48/T10 /var/lib/project-t48/logFacility
-ExecStart=/usr/bin/java -Dfile.encoding=UTF-8 -cp /opt/t9/T9.jar:/opt/t9/lib/* com.projectt48.T9.server.Supervisor
+ExecStart=/usr/bin/java -Dfile.encoding=UTF-8 -cp /opt/t9/T9.jar:/opt/t9/lib/* com.projectt48.T9.server.Main
 # 143 : la machine virtuelle arrêtée par systemctl stop, ce n'est pas une panne.
 SuccessExitStatus=143
 Restart=on-failure

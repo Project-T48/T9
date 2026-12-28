@@ -1,8 +1,8 @@
 # Plan — modernisation de l'interface de T9
 
-État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3, le troisième en 1.7.4, le quatrième en 1.7.5, le cinquième en 1.7.6, le sixième et dernier en 1.7.7. La 1.7.8 passe à vaadinUi 3.6.0, la 1.7.9 donne à T9 son icône, et la 1.7.10 passe à vaadinUi 3.8.0 et à T10 0.0.198. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
+État : **proposé le 25 décembre 2026**. Les lots 0 à 5 sont faits, le 26 décembre 2026 : 1.2.4 et 1.2.5, puis 1.3.0, 1.4.0, 1.5.0, 1.6.0 et 1.7.0. La 1.7.1 complète les adresses. La suite est dans `REVUE-T9.md`, la revue complète du 27 décembre 2026 ; son premier lot est fait en 1.7.2, le deuxième en 1.7.3, le troisième en 1.7.4, le quatrième en 1.7.5, le cinquième en 1.7.6, le sixième et dernier en 1.7.7. La 1.7.8 passe à vaadinUi 3.6.0, la 1.7.9 donne à T9 son icône, la 1.7.10 passe à vaadinUi 3.8.0 et à T10 0.0.198, et la 1.7.11 à vaadinUi 3.8.1. Base de la revue : T9 1.2.3, vaadinUi 3.3.3, T10 0.0.188, Vaadin 25.4.1.
 
-Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, à la 3.5.1 avec la 1.7.0, à la 3.6.0 avec la 1.7.8, puis à la 3.8.0 avec la 1.7.10.
+Au moment de la revue, vaadinUi 3.3.3 était la dernière version et le pom l'utilisait déjà : le travail consistait à employer ce qu'elle apporte. T9 est passé à vaadinUi 3.4.0 avec la 1.5.0, à la 3.5.1 avec la 1.7.0, à la 3.6.0 avec la 1.7.8, à la 3.8.0 avec la 1.7.10, puis à la 3.8.1 avec la 1.7.11.
 
 ## Comment la revue a été faite
 

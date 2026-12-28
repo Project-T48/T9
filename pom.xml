@@ -6,7 +6,7 @@
 
     <groupId>com.projectt48</groupId>
     <artifactId>T9</artifactId>
-    <version>1.7.10</version>
+    <version>1.7.11</version>
     <packaging>jar</packaging>
     <name>T9</name>
 
@@ -27,7 +27,7 @@
         <projectt48.t10.version>0.0.198</projectt48.t10.version>
         <globalEncrypt-core.version>3.0.5</globalEncrypt-core.version>
         <globalEncrypt-vector.version>1.13.0</globalEncrypt-vector.version>
-        <projectt48.vaadinUi.version>3.8.0</projectt48.vaadinUi.version>
+        <projectt48.vaadinUi.version>3.8.1</projectt48.vaadinUi.version>
 
         <tomcat.version>11.0.30</tomcat.version>
         <slf4j.version>2.0.20</slf4j.version>
@@ -323,7 +323,7 @@
                 </configuration>
             </plugin>
             <!-- T9 a deux classes à lancer : sans celle-ci, un outil de déploiement demande laquelle prendre.
-                 Supervisor lance StartedEmbed, et le relance. -->
+                 Main lance StartedEmbed, et le relance. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
@@ -331,7 +331,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>com.projectt48.T9.server.Supervisor</mainClass>
+                            <mainClass>com.projectt48.T9.server.Main</mainClass>
                         </manifest>
                     </archive>
                 </configuration>

@@ -3,6 +3,7 @@ package com.projectt48.T9.server;
 import com.projectt48.T9.interfaces.Server;
 import com.projectt48.T9.service.T9ConfigStore;
 
+/** T9 lui-même, sans personne pour le relancer : un service lance {@link Main}, qui lance cette classe. */
 public class StartedEmbed {
 
     /**

@@ -13,7 +13,7 @@
   NT SERVICE\T9 est un compte que Windows crée avec le service : il n'a pas de mot de passe. Il doit
   pouvoir lire le dossier du programme et Java ; un dossier personnel (C:\Users) ne convient pas.
 
-  Le service lance le superviseur (com.projectt48.T9.server.Supervisor), qui lance T9 dans un
+  Le service lance le superviseur (com.projectt48.T9.server.Main), qui lance T9 dans un
   processus fils avec -DT9.supervised=true et le relance :
     - sur le code 75 : redémarrage demandé depuis la console, relance immédiate ;
     - sur une panne : relance avec délai croissant, abandon après 5 pannes en 10 minutes.
@@ -31,7 +31,7 @@
   <name>T9</name>
   <description>T9 — service DDNS supervisé (redémarrage sur code 75)</description>
   <executable>%JAVA_HOME%\bin\java.exe</executable>
-  <arguments>-Dfile.encoding=UTF-8 -cp "%BASE%\T9.jar;%BASE%\lib\*" com.projectt48.T9.server.Supervisor</arguments>
+  <arguments>-Dfile.encoding=UTF-8 -cp "%BASE%\T9.jar;%BASE%\lib\*" com.projectt48.T9.server.Main</arguments>
   <workingdirectory>%BASE%</workingdirectory>
   <stoptimeout>40 sec</stoptimeout>
   <onfailure action="restart" delay="30 sec"/>
