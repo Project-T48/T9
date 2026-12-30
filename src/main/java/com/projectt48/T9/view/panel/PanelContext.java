@@ -125,6 +125,10 @@ public record PanelContext(ConfigStore store,
         return new GridTable<T>()
                 .setLabel(GridTable.LABEL_PAGE, translate("UiTablePage"))
                 .setLabel(GridTable.LABEL_SEARCH, translate("UiTableSearch"))
+                .setLabel(GridTable.LABEL_PAGE_SIZE, translate("UiTablePageSize"))
+                .setLabel(GridTable.LABEL_ALL_ROWS, translate("UiTableAllRows"))
+                .setLabel(GridTable.LABEL_SHOW_TILES, translate("UiTableShowTiles"))
+                .setLabel(GridTable.LABEL_SHOW_TABLE, translate("UiTableShowTable"))
                 .setAutoHeight(true);
     }
 

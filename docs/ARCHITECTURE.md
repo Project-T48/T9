@@ -214,7 +214,7 @@ passe par la variable `ProgramData`, que Linux n'utilise pas.
 
 - Pas d'appel réseau dans le fil d'un écran quand il peut durer.
 - Un message de journal nomme T9 (`LogAPI.infoFor(LogChannel.APPLICATION, …)`) : sans nom, il irait dans les
-  journaux de T10. `LogFolderTest` le vérifie.
+  journaux de l'application qu'une bibliothèque aurait déclarée. `LogFolderTest` le vérifie.
 - Une lecture ne crée rien : ni réglage, ni révision.
 - Une base muette ne doit ni arrêter le moteur, ni passer pour une liste vide.
 - Un secret n'apparaît ni dans un journal, ni dans un message d'erreur, ni dans un instantané.

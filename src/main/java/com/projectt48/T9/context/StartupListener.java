@@ -37,6 +37,8 @@ public class StartupListener implements ServletContextListener {
     }
 
     private static void start() {
+        // ce qu'une bibliothèque écrit sans dire son nom va aussi dans les journaux de T9
+        LogAPI.setIdApp(LogChannel.APPLICATION);
         // déjà fait par StartedEmbed en embarqué ; nécessaire en déploiement WAR
         T9ConfigStore.boot();
         // un redémarrage demandé depuis la console arrête ce qui tourne avant de sortir

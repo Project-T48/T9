@@ -59,7 +59,8 @@ class EngineStopTest {
     @AfterEach
     void backToTheRealWorld() {
         answer.countDown();
-        if (engine != null) engine.stop();
+        // une mise à jour qui continuait changeait la base sous le test suivant
+        if (engine != null) engine.shutDown();
         ServiceUtil.publicAddress = realLookup;
         cloudflare.close();
     }

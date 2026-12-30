@@ -26,6 +26,7 @@ import com.projectt48.vaadinUi.components.adminpanel.AdminPanel;
 import com.projectt48.vaadinUi.components.adminpanel.AdminPanelItem;
 import com.projectt48.vaadinUi.components.datadisplay.SpecSheet;
 import com.projectt48.vaadinUi.components.feedback.Tone;
+import com.projectt48.vaadinUi.utils.PackedRows;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.DetachEvent;
@@ -60,7 +61,10 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
         getContent().getStyle()
                 .set("display", "grid")
                 .set("grid-template-columns", "repeat(auto-fit, minmax(min(100%, 21rem), 1fr))")
-                .set("gap", "var(--space-4)");
+                .set("gap", "var(--space-4)")
+                .set("align-items", "start");
+        // chaque carte garde sa hauteur et remonte sous celle du dessus, au lieu de laisser un vide
+        PackedRows.install(getContent());
 
         engine = panel("T9PanelOverviewUpdates", "gears")
                 .addContent(new SpecSheet()

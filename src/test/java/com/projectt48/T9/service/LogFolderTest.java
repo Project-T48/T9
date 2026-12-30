@@ -26,10 +26,10 @@ class LogFolderTest {
     }
 
     @Test
-    void t9KeepsItsLogsWhenT10NamesTheProgram() throws Exception {
+    void t9KeepsItsLogsWhenALibraryNamesTheProgram() throws Exception {
         final String before = LogAPI.getIdApp();
         final String mark = UUID.randomUUID().toString();
-        LogAPI.setIdApp("T10"); // ce que T10 fait à son démarrage
+        LogAPI.setIdApp("T10"); // ce que T10 faisait jusqu'à la 0.0.201
         try {
             UpdateService.getInstanceUpdateService().addListener(new UpdateServiceListener() {
                 @Override
@@ -47,7 +47,7 @@ class LogFolderTest {
         }
     }
 
-    /** Un appel sans nom écrirait de nouveau chez T10. */
+    /** Un appel sans nom irait là où une bibliothèque l'a décidé. */
     @Test
     void everyMessageNamesT9() throws IOException {
         final Pattern unnamed = Pattern.compile("LogAPI\\.(info|warn|config|error|getLogs|getLogsRaw)\\(");

@@ -12,8 +12,8 @@ public enum LogChannel {
 
     /**
      * Le nom de T9 dans logFacility, qui en fait le dossier de ses journaux : {@code T9/logFacility}. Chaque appel le
-     * donne. Le nom sans lequel logFacility écrit vaut pour tout le programme, et T10 y met le sien à son démarrage :
-     * les journaux de T9 allaient dans {@code T10/logFacility}.
+     * donne : le nom par défaut vaut pour tout le programme, et une bibliothèque peut y mettre le sien. T10 le faisait
+     * jusqu'à la 0.0.201, et les journaux de T9 allaient dans {@code T10/logFacility}.
      */
     public static final String APPLICATION = "T9";
 
