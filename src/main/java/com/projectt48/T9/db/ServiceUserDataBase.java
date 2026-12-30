@@ -31,7 +31,7 @@ public class ServiceUserDataBase {
             // le dernier palier de l'échéance déjà annoncé : un redémarrage ne répète pas l'alerte
             stmt.execute("ALTER TABLE userService ADD COLUMN IF NOT EXISTS lastNotice BIGINT NOT NULL DEFAULT 0;");
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "utilisateurs du service : opération en échec", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "utilisateurs du service : opération en échec", e);
         }
     }
 

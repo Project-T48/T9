@@ -139,7 +139,7 @@ public class UpdateService {
             listener.onCountdownTick(snapshot());
         } catch (RuntimeException e) {
             listeners.remove(listener);
-            LogAPI.warn(CHANNEL, "écouteur du moteur DDNS refusé : " + e);
+            LogAPI.warnFor(LogChannel.APPLICATION, CHANNEL, "écouteur du moteur DDNS refusé : " + e);
         }
     }
 
@@ -157,7 +157,7 @@ public class UpdateService {
                 event.accept(listener);
             } catch (RuntimeException e) {
                 listeners.remove(listener);
-                LogAPI.warn(CHANNEL, "écouteur du moteur DDNS retiré après une erreur : " + e);
+                LogAPI.warnFor(LogChannel.APPLICATION, CHANNEL, "écouteur du moteur DDNS retiré après une erreur : " + e);
             }
         }
     }
@@ -211,12 +211,12 @@ public class UpdateService {
                     clocks.put(idUser, UserClock.joining(getConfigurationSetting(idUser)));
                 } catch (RuntimeException e) {
                     complete = false;
-                    LogAPI.error(CHANNEL, "compte " + idUser + " illisible, nouvel essai dans une minute", e);
+                    LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "compte " + idUser + " illisible, nouvel essai dans une minute", e);
                 }
             }
         } catch (RuntimeException e) {
             complete = false;
-            LogAPI.error(CHANNEL, "comptes à suivre illisibles, nouvel essai dans une minute", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "comptes à suivre illisibles, nouvel essai dans une minute", e);
         }
         reloadIn = complete ? 0 : RELOAD_SECONDS;
     }
@@ -249,7 +249,7 @@ public class UpdateService {
     /** L'arrêt de T9 : attend la fin de ce qui est en cours, et ne laisse plus rien commencer. */
     public void shutDown() {
         stop();
-        if (!work.close(null)) LogAPI.warn(CHANNEL, "T9 s'arrête sans attendre une mise à jour qui ne se termine pas");
+        if (!work.close(null)) LogAPI.warnFor(LogChannel.APPLICATION, CHANNEL, "T9 s'arrête sans attendre une mise à jour qui ne se termine pas");
     }
 
     /**
@@ -312,7 +312,7 @@ public class UpdateService {
                 submitCycle(usersToSync, inFlight);
             }
         } catch (RuntimeException e) {
-            LogAPI.error(CHANNEL, "horloge du moteur DDNS en échec", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "horloge du moteur DDNS en échec", e);
         } finally {
             work.end(tick);
         }
@@ -363,11 +363,11 @@ public class UpdateService {
                 try {
                     if (!syncUser(idUser, cancelled)) toRetry.remove(idUser);
                 } catch (RuntimeException e) {
-                    LogAPI.error(CHANNEL, "cycle DDNS : utilisateur " + idUser + " en échec", e);
+                    LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "cycle DDNS : utilisateur " + idUser + " en échec", e);
                 }
             }
         } catch (RuntimeException e) {
-            LogAPI.error(CHANNEL, "cycle DDNS interrompu", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "cycle DDNS interrompu", e);
         } finally {
             inFlight.set(false);
             if (!cancelled.getAsBoolean()) {
@@ -398,7 +398,7 @@ public class UpdateService {
                     retry |= syncConfiguration(idUser, idConf, configurationSetting, addresses, cancelled);
                 } catch (RuntimeException e) {
                     retry = true;
-                    LogAPI.error(CHANNEL, "cycle DDNS : configuration " + idConf + " de " + idUser + " en échec", e);
+                    LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "cycle DDNS : configuration " + idConf + " de " + idUser + " en échec", e);
                 }
             }
             return retry;
@@ -461,7 +461,7 @@ public class UpdateService {
                 if (!setting.isFirstRunRunning()) return;
                 syncConfiguration(idUser, idConf, setting, new PublicAddresses(idUser), () -> false);
             } catch (RuntimeException e) {
-                LogAPI.error(CHANNEL, "mise à jour immédiate de " + idConf + " en échec", e);
+                LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "mise à jour immédiate de " + idConf + " en échec", e);
             }
         });
     }
@@ -476,7 +476,7 @@ public class UpdateService {
             try {
                 syncEntries(idUser, idConf, getConfigurationSetting(idUser), new PublicAddresses(idUser), () -> false);
             } catch (RuntimeException e) {
-                LogAPI.error(CHANNEL, "mise à jour demandée de " + idConf + " en échec", e);
+                LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "mise à jour demandée de " + idConf + " en échec", e);
             } finally {
                 finishDomain(idConf);
             }

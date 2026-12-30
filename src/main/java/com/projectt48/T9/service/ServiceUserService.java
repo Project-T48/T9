@@ -47,7 +47,7 @@ public class ServiceUserService {
         repository.loadAllUserByStatus(UserServiceStatus.userEnabled).forEach((idUser, expiresAt) -> {
             try {
                 if (now >= expiresAt && repository.stopExpired(idUser, now)) {
-                    LogAPI.info(LogChannel.globalLog.getValue(), "compte " + idUser + " arrêté : aucune connexion depuis six mois");
+                    LogAPI.infoFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "compte " + idUser + " arrêté : aucune connexion depuis six mois");
                     stopped.add(new ServiceUser(idUser, UserServiceStatus.userDisabledDelay, expiresAt));
                     return;
                 }
@@ -57,7 +57,7 @@ public class ServiceUserService {
                 }
             } catch (IllegalStateException e) {
                 // il reste actif jusqu'au cycle suivant, qui réessaiera
-                LogAPI.error(LogChannel.globalLog.getValue(), "échéance de " + idUser + " non traitée", e);
+                LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "échéance de " + idUser + " non traitée", e);
             }
             enabled.add(idUser);
         });

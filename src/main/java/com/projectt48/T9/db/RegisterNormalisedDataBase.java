@@ -38,7 +38,7 @@ public class RegisterNormalisedDataBase {
             stmt.execute(createTableSQL);
             dropUserUniqueConstraint(conn);
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "configurations de registrar : opération en échec", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "configurations de registrar : opération en échec", e);
         }
     }
 

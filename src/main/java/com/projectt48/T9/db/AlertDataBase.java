@@ -26,7 +26,7 @@ public class AlertDataBase {
                     );
                     """);
         } catch (SQLException e) {
-            LogAPI.error(LogChannel.globalLog.getValue(), "table de l'alerte non initialisée", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "table de l'alerte non initialisée", e);
         }
     }
 

@@ -50,7 +50,7 @@ public class HistoryDataBase {
                     );
                     """);
         } catch (SQLException e) {
-            LogAPI.error(LogChannel.globalLog.getValue(), "tables de l'historique non initialisées", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "tables de l'historique non initialisées", e);
         }
     }
 

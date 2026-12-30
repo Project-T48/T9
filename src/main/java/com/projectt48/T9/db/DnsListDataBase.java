@@ -86,7 +86,7 @@ public class DnsListDataBase {
                 stmt.execute(sql);
             }
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "tables DNS non initialisées", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "tables DNS non initialisées", e);
         }
     }
 
@@ -216,7 +216,7 @@ public class DnsListDataBase {
             pstmt.setString(8, idUser);
             pstmt.executeUpdate();
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "état de l'entrée " + dns.idSubDomain + " du domaine " + idDomain + " non enregistré", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "état de l'entrée " + dns.idSubDomain + " du domaine " + idDomain + " non enregistré", e);
         }
     }
 

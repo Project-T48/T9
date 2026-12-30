@@ -1,5 +1,6 @@
 package com.projectt48.T9.service;
 
+import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.T9.projectfiles.ProjectRoot;
 
 import java.io.IOException;
@@ -41,12 +42,18 @@ final class ServiceAccount {
     }
 
     static List<DataFolder> dataFolders() {
-        return List.of(
+        final List<DataFolder> folders = new ArrayList<>(List.of(
                 new DataFolder("T9_DATA_DIR", ProjectRoot.path(), ProjectRoot.isGiven()),
                 new DataFolder("T10_DATA_DIR", com.projectt48.T10.projectfiles.ProjectRoot.path(),
                         com.projectt48.T10.projectfiles.ProjectRoot.isGiven()),
                 new DataFolder("LOGFACILITY_DATA_DIR", com.projectt48.logFacility.projectfiles.ProjectRoot.path(),
-                        com.projectt48.logFacility.projectfiles.ProjectRoot.isGiven()));
+                        com.projectt48.logFacility.projectfiles.ProjectRoot.isGiven())));
+        // T9_DATA_DIR ne déplace pas les journaux de T9 : le service y écrit aussi
+        if (ProjectRoot.isGiven() && !com.projectt48.logFacility.projectfiles.ProjectRoot.isGiven()) {
+            folders.add(new DataFolder("LOGFACILITY_DATA_DIR",
+                    com.projectt48.logFacility.projectfiles.ProjectRoot.common().resolve(LogChannel.APPLICATION).resolve("logFacility"), false));
+        }
+        return List.copyOf(folders);
     }
 
     /** Le compte Linux du service, selon celui qui fait tourner T9. */

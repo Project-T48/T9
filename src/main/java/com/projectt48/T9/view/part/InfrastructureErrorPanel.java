@@ -125,7 +125,7 @@ public class InfrastructureErrorPanel {
         public int setErrorParameter(BeforeEnterEvent event, ErrorParameter<Exception> parameter) {
             final String reference = IdUtil.generate(Length.idShort);
             final Throwable throwable = parameter.getException();
-            LogAPI.error(CHANNEL, "erreur " + reference + " sur /" + event.getLocation().getPath(), throwable);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "erreur " + reference + " sur /" + event.getLocation().getPath(), throwable);
 
             final String description = t("errorInternalText") + " " + t("errorReference") + " " + reference;
             final String details = isDeveloper() ? describe(throwable) : null;

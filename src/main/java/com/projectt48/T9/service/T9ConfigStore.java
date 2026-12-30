@@ -119,10 +119,10 @@ public final class T9ConfigStore {
 
         final BootReport report = BootPromoter.run(store());
         final String channel = LogChannel.globalLog.getValue();
-        report.adopted().forEach(item -> LogAPI.warn(channel, "fichier de configuration modifié hors de T9, repris : " + item));
-        report.promoted().forEach(item -> LogAPI.info(channel, "révision promue au démarrage : " + item));
-        report.failed().forEach(item -> LogAPI.error(channel, "révision refusée au démarrage : " + item));
-        report.errors().forEach(item -> LogAPI.error(channel, "section en erreur au démarrage : " + item));
+        report.adopted().forEach(item -> LogAPI.warnFor(LogChannel.APPLICATION, channel, "fichier de configuration modifié hors de T9, repris : " + item));
+        report.promoted().forEach(item -> LogAPI.infoFor(LogChannel.APPLICATION, channel, "révision promue au démarrage : " + item));
+        report.failed().forEach(item -> LogAPI.errorFor(LogChannel.APPLICATION, channel, "révision refusée au démarrage : " + item));
+        report.errors().forEach(item -> LogAPI.errorFor(LogChannel.APPLICATION, channel, "section en erreur au démarrage : " + item));
         return report;
     }
 

@@ -10,6 +10,13 @@ package com.projectt48.T9.enums;
 public enum LogChannel {
     globalLog("T9-global");
 
+    /**
+     * Le nom de T9 dans logFacility, qui en fait le dossier de ses journaux : {@code T9/logFacility}. Chaque appel le
+     * donne. Le nom sans lequel logFacility écrit vaut pour tout le programme, et T10 y met le sien à son démarrage :
+     * les journaux de T9 allaient dans {@code T10/logFacility}.
+     */
+    public static final String APPLICATION = "T9";
+
     private final String value;
 
     LogChannel(String i) {

@@ -143,7 +143,7 @@ public final class T9OverviewPart extends Composite<Div> implements UpdateServic
             follow(() -> show(summary));
         } catch (IllegalStateException unreadable) {
             // l'écran garde ses derniers chiffres, et reste abonné au moteur
-            LogAPI.warn(LogChannel.globalLog.getValue(), "vue d'ensemble non actualisée : " + unreadable.getMessage());
+            LogAPI.warnFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "vue d'ensemble non actualisée : " + unreadable.getMessage());
         }
     }
 

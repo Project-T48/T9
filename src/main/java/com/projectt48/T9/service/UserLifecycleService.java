@@ -42,7 +42,7 @@ public class UserLifecycleService {
             engine.refreshDomains(idUser);
             if (!engine.isUserClockTracking(idUser)) {
                 engine.startUserClock(idUser, getConfigurationSetting(idUser));
-                LogAPI.info(CHANNEL, "connexion : " + idUser + " rattaché au moteur DDNS");
+                LogAPI.infoFor(LogChannel.APPLICATION, CHANNEL, "connexion : " + idUser + " rattaché au moteur DDNS");
             }
         }
     }
@@ -59,10 +59,10 @@ public class UserLifecycleService {
         if (UserServiceStatus.userEnabled.equals(newStatus)) {
             engine.refreshDomains(idUser);
             engine.startUserClock(idUser, getConfigurationSetting(idUser));
-            LogAPI.info(CHANNEL, "service DDNS activé pour " + idUser);
+            LogAPI.infoFor(LogChannel.APPLICATION, CHANNEL, "service DDNS activé pour " + idUser);
         } else {
             engine.stopUserClock(idUser);
-            LogAPI.info(CHANNEL, "service DDNS suspendu pour " + idUser);
+            LogAPI.infoFor(LogChannel.APPLICATION, CHANNEL, "service DDNS suspendu pour " + idUser);
         }
     }
 
@@ -76,7 +76,7 @@ public class UserLifecycleService {
         ServiceUserService.removeManualDisable(idUser);
         engine.refreshDomains(idUser);
         engine.startUserClock(idUser, getConfigurationSetting(idUser));
-        LogAPI.info(CHANNEL, "compte " + idUser + " réactivé et rattaché au moteur DDNS");
+        LogAPI.infoFor(LogChannel.APPLICATION, CHANNEL, "compte " + idUser + " réactivé et rattaché au moteur DDNS");
     }
 
     /**
@@ -89,7 +89,7 @@ public class UserLifecycleService {
         if (idUser == null || idUser.isEmpty()) return;
 
         final int deleted = engine.forget(idUser, () -> new AccountDataBase().deleteAccount(idUser));
-        LogAPI.info(CHANNEL, "compte " + idUser + " effacé de T9 : " + deleted + " lignes");
+        LogAPI.infoFor(LogChannel.APPLICATION, CHANNEL, "compte " + idUser + " effacé de T9 : " + deleted + " lignes");
     }
 
     /**

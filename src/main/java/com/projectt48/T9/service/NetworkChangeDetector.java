@@ -96,7 +96,7 @@ public class NetworkChangeDetector {
             if (!currentFingerprint.equals(lastNetworkFingerprint)) {
                 lastNetworkFingerprint = currentFingerprint;
 
-                LogAPI.info(LogChannel.globalLog.getValue(), "changement d'interface réseau détecté, anti-rebond en cours");
+                LogAPI.infoFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "changement d'interface réseau détecté, anti-rebond en cours");
                 triggerStabilizedNetworkChanged();
             }
 

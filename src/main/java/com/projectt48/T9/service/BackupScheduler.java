@@ -60,7 +60,7 @@ public final class BackupScheduler {
             failure = null;
             notBefore = null;
         } catch (RuntimeException e) {
-            LogAPI.error(LogChannel.globalLog.getValue(), "sauvegarde planifiée en échec", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "sauvegarde planifiée en échec", e);
             if (failure == null) AlertService.backupFailed(e.getMessage());
             failure = String.valueOf(e.getMessage());
             notBefore = now.plus(RETRY);

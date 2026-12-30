@@ -18,6 +18,7 @@ import java.nio.file.attribute.AclFileAttributeView;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,6 +43,19 @@ class ServiceInstallerTest {
         for (String start : List.of("ExecStartPre=+/bin/mkdir ", "ExecStartPre=+/bin/chown -R --from=root " + account + ": ", "ReadWritePaths=")) {
             final String line = unit.lines().filter(each -> each.startsWith(start)).findFirst().orElseThrow();
             for (String folder : List.of("T9", "T10", "logFacility")) assertTrue(line.matches(".*project-t48.{1,2}" + folder + "[\" ].*|.*project-t48.{1,2}" + folder), line);
+        }
+    }
+
+    /** Ses journaux restent dans project-t48/T9 : sans ce dossier, le service n'aurait pas le droit d'y écrire. */
+    @Test
+    void theServiceWritesItsLogsEvenWhenItsDataIsElsewhere(@TempDir Path elsewhere) {
+        final Predicate<ServiceAccount.DataFolder> logs = folder -> folder.path().endsWith(Path.of("project-t48", "T9", "logFacility"));
+        assertTrue(ServiceAccount.dataFolders().stream().noneMatch(logs), "déjà dans le dossier de T9");
+        System.setProperty("T9_DATA_DIR", elsewhere.toString());
+        try {
+            assertTrue(ServiceAccount.dataFolders().stream().anyMatch(logs), ServiceAccount.dataFolders().toString());
+        } finally {
+            System.clearProperty("T9_DATA_DIR");
         }
     }
 

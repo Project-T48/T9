@@ -121,7 +121,7 @@ public final class SiteFrame {
         try {
             return part.get();
         } catch (RuntimeException unavailable) {
-            LogAPI.warn(LogChannel.globalLog.getValue(), "page affichée sans son cadre : " + unavailable);
+            LogAPI.warnFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "page affichée sans son cadre : " + unavailable);
             return null;
         }
     }

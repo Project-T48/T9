@@ -31,7 +31,7 @@ public final class T9Version {
         try (InputStream in = T9Version.class.getResourceAsStream(RESOURCE)) {
             if (in != null) properties.load(in);
         } catch (IOException e) {
-            LogAPI.warn(LogChannel.globalLog.getValue(), "version de T9 illisible : " + e);
+            LogAPI.warnFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "version de T9 illisible : " + e);
         }
         final String version = properties.getProperty("version", "");
         // lancé sans Maven, le fichier porte encore ${project.version}

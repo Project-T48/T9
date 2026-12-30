@@ -86,7 +86,7 @@ final class HolderOverview extends Composite<Div> implements UpdateServiceListen
                 refresh();
             } catch (IllegalStateException unreadable) {
                 // l'écran garde ses derniers chiffres, et reste abonné au moteur
-                LogAPI.warn(LogChannel.globalLog.getValue(), "espace du titulaire non actualisé : " + unreadable.getMessage());
+                LogAPI.warnFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "espace du titulaire non actualisé : " + unreadable.getMessage());
             }
         }));
     }

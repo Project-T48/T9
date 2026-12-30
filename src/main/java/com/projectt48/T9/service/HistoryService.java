@@ -45,7 +45,7 @@ public final class HistoryService {
             repository.insertAddress(family, address, now);
             repository.purge(now - KEPT.toMillis());
         } catch (SQLException e) {
-            LogAPI.error(LogChannel.globalLog.getValue(), "adresse publique non inscrite dans l'historique", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "adresse publique non inscrite dans l'historique", e);
         }
     }
 
@@ -56,7 +56,7 @@ public final class HistoryService {
                     entry.getInternalData().getSyncState(), detail, now));
             repository.purge(now - KEPT.toMillis());
         } catch (SQLException e) {
-            LogAPI.error(LogChannel.globalLog.getValue(), "changement de " + entry.getSubDomainName() + " non inscrit dans l'historique", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "changement de " + entry.getSubDomainName() + " non inscrit dans l'historique", e);
         }
     }
 

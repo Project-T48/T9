@@ -140,7 +140,7 @@ public final class Dependencies {
                 if (end > 0) names.add(address.substring(address.lastIndexOf('/', end - 1) + 1, end));
             }
         } catch (IOException e) {
-            LogAPI.warn(LogChannel.globalLog.getValue(), "jars chargés illisibles : " + e);
+            LogAPI.warnFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "jars chargés illisibles : " + e);
         }
         return names;
     }

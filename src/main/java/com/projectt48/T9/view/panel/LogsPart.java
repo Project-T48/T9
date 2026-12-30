@@ -3,6 +3,7 @@
  */
 package com.projectt48.T9.view.panel;
 
+import com.projectt48.T9.enums.LogChannel;
 import com.projectt48.logFacility.LogAPI;
 import com.projectt48.logFacility.model.LogPayload;
 import com.projectt48.vaadinUi.components.feedback.EmptyState;
@@ -99,7 +100,7 @@ public final class LogsPart extends Composite<VerticalLayout> {
             }
             final Level minimum = ALL.equals(level.getValue()) ? null : Level.parse(level.getValue());
             final String word = keyword.getValue() == null || keyword.getValue().isBlank() ? null : keyword.getValue().trim();
-            final List<LogPayload> read = LogAPI.getLogs(channel.getValue(), minimum, word);
+            final List<LogPayload> read = LogAPI.getLogsFor(LogChannel.APPLICATION, channel.getValue(), minimum, word);
             final LocalDate today = LocalDate.now();
             final List<LogPayload> logs = new ArrayList<>(read == null ? List.of() : read);
             logs.removeIf(payload -> !period.getValue().includes(day(payload).orElse(today), today));

@@ -210,7 +210,7 @@ public final class AlertService {
             Thread.ofVirtual().name("alert").start(() -> deliver(content));
         } catch (RuntimeException e) {
             // celui qui signale est en plein travail : son cycle ou sa sauvegarde continue
-            LogAPI.error(CHANNEL, "alerte non préparée", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "alerte non préparée", e);
         }
     }
 
@@ -223,14 +223,14 @@ public final class AlertService {
                 final Delivery delivery = post(setting, message);
                 if (delivery.accepted()) return;
                 final boolean over = attempt >= retries.size() || isFinal(delivery);
-                LogAPI.warn(CHANNEL, "alerte non reçue par " + setting.host() + " : " + delivery.detail() + (over ? ", abandon" : ", nouvel essai prévu"));
+                LogAPI.warnFor(LogChannel.APPLICATION, CHANNEL, "alerte non reçue par " + setting.host() + " : " + delivery.detail() + (over ? ", abandon" : ", nouvel essai prévu"));
                 if (over) return;
                 Thread.sleep(retries.get(attempt));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (RuntimeException e) {
-            LogAPI.error(CHANNEL, "alerte non envoyée", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "alerte non envoyée", e);
         }
     }
 

@@ -47,7 +47,7 @@ public class RegisterDataBase {
         try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
             stmt.execute(createTableSQL);
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "table des registrars non initialisée", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "table des registrars non initialisée", e);
         }
     }
 

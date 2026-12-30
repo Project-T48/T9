@@ -44,7 +44,7 @@ public class DbParam {
      */
     public static synchronized void startH2Console() {
         if (h2ConsoleServer != null && h2ConsoleServer.isRunning(true)) {
-            LogAPI.info(CHANNEL, "console H2 déjà démarrée");
+            LogAPI.infoFor(LogChannel.APPLICATION, CHANNEL, "console H2 déjà démarrée");
             return;
         }
         try {
@@ -52,9 +52,9 @@ public class DbParam {
             final List<String> arguments = new ArrayList<>(List.of("-webPort", String.valueOf(setting.port())));
             if (setting.allowOthers()) arguments.add("-webAllowOthers");
             h2ConsoleServer = Server.createWebServer(arguments.toArray(String[]::new)).start();
-            LogAPI.info(CHANNEL, "console H2 démarrée : " + h2ConsoleServer.getURL());
+            LogAPI.infoFor(LogChannel.APPLICATION, CHANNEL, "console H2 démarrée : " + h2ConsoleServer.getURL());
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "console H2 non démarrée", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "console H2 non démarrée", e);
         }
     }
 
@@ -64,7 +64,7 @@ public class DbParam {
     public static synchronized void stopH2Console() {
         if (h2ConsoleServer != null && h2ConsoleServer.isRunning(true)) {
             h2ConsoleServer.stop();
-            LogAPI.info(CHANNEL, "console H2 arrêtée");
+            LogAPI.infoFor(LogChannel.APPLICATION, CHANNEL, "console H2 arrêtée");
         }
     }
 

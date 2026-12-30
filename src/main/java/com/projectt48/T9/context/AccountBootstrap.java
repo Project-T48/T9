@@ -47,7 +47,7 @@ public final class AccountBootstrap {
                     UserLifecycleService.registerUserOnLogin(user.idUser());
                 } catch (RuntimeException e) {
                     // base illisible : la connexion aboutit quand même, l'inscription sera retentée à la suivante
-                    LogAPI.error(LogChannel.globalLog.getValue(), "inscription au service DDNS de " + user.idUser() + " en échec", e);
+                    LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "inscription au service DDNS de " + user.idUser() + " en échec", e);
                 }
             });
             // un compte effacé dans T10 l'est aussi ici : son jeton restait en base, et le moteur
@@ -62,7 +62,7 @@ public final class AccountBootstrap {
             });
         }
 
-        LogAPI.info(LogChannel.globalLog.getValue(),
+        LogAPI.infoFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(),
                 "T10 enregistré — realm " + realmId());
     }
 

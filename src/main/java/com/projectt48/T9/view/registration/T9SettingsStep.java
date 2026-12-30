@@ -66,7 +66,7 @@ public class T9SettingsStep extends Composite<VerticalLayout> implements Registr
             // Ce sous quoi le compte vit aujourd'hui : les valeurs par défaut
             current = SettingService.getConfigurationSetting(account.idUser());
         } catch (IllegalStateException e) {
-            LogAPI.error(LogChannel.globalLog.getValue(), "T9SettingsStep : réglages illisibles pour " + account.idUser(), e);
+            LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "T9SettingsStep : réglages illisibles pour " + account.idUser(), e);
             getContent().add(new Rules().createRuleLabelLeft(t("T9SettingsStepUnavailable")));
             return;
         }
@@ -106,7 +106,7 @@ public class T9SettingsStep extends Composite<VerticalLayout> implements Registr
             // fréquence : il prend la nouvelle tout de suite (sans effet s'il n'est pas suivi).
             getInstanceUpdateService().updateDelay(account.idUser(), saved.getUpdateFrequency().getDelay());
         } catch (RuntimeException e) {
-            LogAPI.error(LogChannel.globalLog.getValue(), "T9SettingsStep : réglages non écrits pour " + account.idUser(), e);
+            LogAPI.errorFor(LogChannel.APPLICATION, LogChannel.globalLog.getValue(), "T9SettingsStep : réglages non écrits pour " + account.idUser(), e);
             new SnackBar(t("T9SettingsStepUnavailable"), SnackBar.Type.ERROR).show();
             save.setEnabled(true);
             return;

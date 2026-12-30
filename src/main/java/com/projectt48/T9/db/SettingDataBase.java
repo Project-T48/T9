@@ -43,7 +43,7 @@ public class SettingDataBase {
              Statement stmt = conn.createStatement()) {
             stmt.execute(createTableSQL);
         } catch (SQLException e) {
-            LogAPI.error(CHANNEL, "table des réglages non initialisée", e);
+            LogAPI.errorFor(LogChannel.APPLICATION, CHANNEL, "table des réglages non initialisée", e);
         }
     }
 
