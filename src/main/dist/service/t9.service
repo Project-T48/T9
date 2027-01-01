@@ -5,7 +5,7 @@
 #
 # Lance le superviseur, qui lance T9 avec -DT9.supervised=true et le relance sur le code 75
 # (redémarrage demandé depuis la console) ou après une panne. systemd ne relance que le superviseur,
-# s'il abandonne. /opt/t9 contient T9.jar, lib/ (dependency:copy-dependencies, includeScope=compile)
+# s'il abandonne. /opt/t9 contient T9.jar, lib/ (-Pproduction dependency:copy-dependencies, includeScope=compile)
 # et src/main/webapp/. Les données vont sous la racine de T9 (T9_DATA_DIR, /var/lib/project-t48/T9).
 # T9 n'écrit que là, et dans les dossiers T10 et logFacility à côté : ils sont créés et donnés au
 # compte t9 au démarrage. Le reste du disque est en lecture seule pour lui.

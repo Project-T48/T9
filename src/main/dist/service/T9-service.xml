@@ -22,8 +22,8 @@
   T9 range ses données sous sa propre racine (T9_DATA_DIR, par défaut %ProgramData%\project-t48\T9).
 
   Répertoire %BASE% attendu :
-    T9.jar             mvn package
-    lib\*.jar          mvn dependency:copy-dependencies -DoutputDirectory=target/lib -DincludeScope=compile
+    T9.jar             mvn -Pproduction package
+    lib\*.jar          mvn -Pproduction dependency:copy-dependencies -DoutputDirectory=target/lib -DincludeScope=compile
     src\main\webapp\   monté par TomcatServer relativement au répertoire de travail
 -->
 <service>

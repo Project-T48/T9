@@ -33,6 +33,7 @@ public class DbParam {
     private static final String USER = "sa";
     private static final String CHANNEL = LogChannel.globalLog.getValue();
     private static final String DRIVER = "org.h2.Driver";
+    /** H2 chiffre en AES-128 : il n'a pas d'autre AES, quoi que dise ce nom. Il reste celui des bases déjà créées. */
     private static final String URL = "jdbc:h2:" + DB_DIR + File.separator + DB_NAME + ";CIPHER=AES256;DB_CLOSE_DELAY=-1;";
 
     // Instance du serveur web H2 pour la console

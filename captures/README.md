@@ -1,6 +1,6 @@
 # Captures d'écran
 
-Les écrans de T9 1.7.14, pour la présentation du projet. Aucune donnée réelle : les domaines
+Les écrans de T9 1.7, pour la présentation du projet. Aucune donnée réelle : les domaines
 (`example.com`, `atelier.example`…) et les adresses IP (`203.0.113.x`, `2001:db8::`) sont réservés aux
 exemples, et les comptes sont inventés.
 

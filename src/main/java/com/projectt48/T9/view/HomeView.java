@@ -69,10 +69,12 @@ public class HomeView extends Composite<VerticalLayout> implements BeforeEnterOb
         final CardContainer cards = new CardContainer();
         final Div card = cards.createCard95();
         card.getStyle().set("text-align", "center");
+        // dans un bloc, pour être centré comme le texte
+        final Div running = new Div(new StatusBadge(t("homeRunning"), Tone.SUCCESS));
+        running.getStyle().set("margin-bottom", "var(--space-4)");
         card.add(rules.createTitle(t("homeTitle")),
                 new Paragraph(t("homeText")),
-                // dans un bloc, pour être centré comme le texte
-                new Div(new StatusBadge(t("homeRunning"), Tone.SUCCESS)),
+                running,
                 entrance());
         rules.createRuleCenter(card);
         cards.add(rules);

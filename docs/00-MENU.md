@@ -3,7 +3,7 @@
 T9 est un service de DNS dynamique : il surveille l'adresse IP publique de la machine et met à jour les
 entrées DNS de vos domaines Cloudflare quand elle change.
 
-Écrite à partir de la version 1.7.14.
+Écrite à partir de la version 1.7.15.
 
 ---
 
