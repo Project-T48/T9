@@ -18,23 +18,3 @@ exemples, et les comptes sont inventés.
 | [10-console-sombre.png](10-console-sombre.png) | la console, en thème sombre |
 | [11-entrees-dns-sombre.png](11-entrees-dns-sombre.png) | les entrées DNS, en thème sombre |
 | [12-telephone.png](12-telephone.png) | « Mes domaines » sur un téléphone |
-
-## Les montrer dans le README du projet
-
-À copier tel quel :
-
-```markdown
-## Aperçu
-
-![La console de T9](captures/05-console.png)
-
-| Mes domaines | Entrées DNS |
-|---|---|
-| ![Mes domaines](captures/02-mes-domaines.png) | ![Entrées DNS](captures/03-entrees-dns.png) |
-
-| Ajouter un domaine | Thème sombre |
-|---|---|
-| ![Ajouter un domaine](captures/04-ajouter-un-domaine.png) | ![Thème sombre](captures/10-console-sombre.png) |
-
-[Toutes les captures](captures/README.md)
-```
